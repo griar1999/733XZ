@@ -167,6 +167,7 @@ export type InspectionKind = 'tach' | 'months' | 'days' | 'yearEnd';
 export interface InspectionRecord {
   date: string;          // YYYY-MM-DD, aircraft base time zone
   tach: number | null;   // hundredths
+  hobbs?: number | null; // hundredths
   notes: string;
   by: string;            // member who recorded it
   at: string;            // when it was recorded (UTC)

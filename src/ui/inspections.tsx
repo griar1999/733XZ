@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, useAction } from './context';
 import { Banner, Button, Empty, Field, GatedButton, Icon, Pill, Section } from './components';
-import { fmtDay, intervalLabel, inspectionViews, statusLabel, currentTach, type InspectionStatus, type InspectionView } from '../domain/inspections';
+import { dueInfo, fmtDay, intervalLabel, inspectionViews, statusLabel, currentTach, type InspectionStatus, type InspectionView } from '../domain/inspections';
 import { fmtHundredths, parseHundredths } from '../domain/decimal';
 import { toLocalParts } from '../domain/time';
 import type { Inspection, InspectionKind } from '../domain/types';
 import { pilotName } from './bookingViews';
+import { lastReadings } from '../domain/rules';
 
 const tone = (s: InspectionStatus) => (s === 'overdue' ? 'danger' : s === 'soon' ? 'warn' : s === 'ok' ? 'ok' : 'muted') as 'danger' | 'warn' | 'ok' | 'muted';
 
@@ -67,6 +68,7 @@ function InspectionCard({ v }: { v: InspectionView }) {
   const { db, me, tz, offline } = useApp();
   const { insp, due } = v;
   const [settings, setSettings] = useState(false);
+  const [completing, setCompleting] = useState(false);
   const isAdmin = me.role === 'admin';
   const canRecord = (isAdmin || insp.pilotsCanRecord) && !offline;
   const last = insp.lastDate ? `${fmtDay(insp.lastDate)}${insp.kind === 'tach' && insp.lastTach !== null ? ` · tach ${fmtHundredths(insp.lastTach)}` : ''}` : canRecord ? 'Tap to enter' : 'Not entered';
@@ -88,11 +90,14 @@ function InspectionCard({ v }: { v: InspectionView }) {
         <InlineBox label="Next" canEdit={isAdmin && !offline && due.status !== 'no-meter'} display={<>{next}{left && <span className={`insp-left ${due.status}`}>{left}</span>}{overridden && <span className="insp-set fine">Set by admin</span>}</>}
           editor={(close) => <NextEditor insp={insp} due={due} close={close} />} />
       </dl>
+      {completing
+        ? <CompleteForm insp={insp} done={() => setCompleting(false)} />
+        : canRecord && <Button variant={due.status === 'overdue' || due.status === 'soon' ? 'primary' : 'secondary'} icon="check" onClick={() => setCompleting(true)}>Complete</Button>}
       {settings && <EditForm insp={insp} done={() => setSettings(false)} />}
       {insp.history.length > 0 && (
         <details className="history">
           <summary>History ({insp.history.length})</summary>
-          <ul>{insp.history.map((h, i) => <li key={i}><strong>{fmtDay(h.date)}</strong>{h.tach !== null ? ` · tach ${fmtHundredths(h.tach)}` : ''} · {pilotName(db, h.by)}{h.notes ? ` — ${h.notes}` : ''}<span className="fine"> (recorded {new Date(h.at).toLocaleDateString('en-US', { timeZone: tz, month: 'short', day: 'numeric' })})</span></li>)}</ul>
+          <ul>{insp.history.map((h, i) => <li key={i}><strong>{fmtDay(h.date)}</strong>{h.tach !== null ? ` · tach ${fmtHundredths(h.tach)}` : ''}{h.hobbs != null ? ` · Hobbs ${fmtHundredths(h.hobbs)}` : ''} · {pilotName(db, h.by)}{h.notes ? ` — ${h.notes}` : ''}<span className="fine"> (recorded {new Date(h.at).toLocaleDateString('en-US', { timeZone: tz, month: 'short', day: 'numeric' })})</span></li>)}</ul>
         </details>
       )}
     </div>
@@ -222,6 +227,47 @@ function NextEditor({ insp, due, close }: { insp: Inspection; due: InspectionVie
       {overridden && <button type="button" className="link small" onClick={(e) => { e.stopPropagation(); setVal(''); }}>Use normal interval</button>}
       {err ? <span className="field-error">{err} <button type="button" className="link small" onClick={(e) => { e.stopPropagation(); close(); }}>Undo</button></span> : <span className="fine">Tap outside to save</span>}
     </div>
+  );
+}
+
+/** "Complete": done today (or another date), asks for the Hobbs/tach reading, and moves it to the next due point. */
+function CompleteForm({ insp, done }: { insp: Inspection; done: () => void }) {
+  const { api, db, me, tz, now, toast } = useApp();
+  const s = db.settings;
+  const today = toLocalParts(now, tz).date;
+  const last = lastReadings(db.flights);
+  const tachKind = insp.kind === 'tach';
+  const [date, setDate] = useState(today);
+  const [hobbs, setHobbs] = useState(s.hobbsEnabled && last.hobbs !== null ? fmtHundredths(last.hobbs) : '');
+  const [tach, setTach] = useState(s.tachEnabled && last.tach !== null ? fmtHundredths(last.tach) : '');
+  const [err, setErr] = useState('');
+  const parse = (v: string, label: string) => { if (!v.trim()) return { ok: true as const, value: null }; const r = parseHundredths(v, label); return r.ok ? { ok: true as const, value: r.value } : { ok: false as const, error: r.error }; };
+  const h = parse(hobbs, 'Hobbs'), t = parse(tach, 'Tach');
+  // what "next due" becomes after this
+  const preview = (() => {
+    if (!date || !t.ok) return null;
+    const d = dueInfo({ ...insp, lastDate: date, lastTach: tachKind ? t.value : insp.lastTach, nextDate: null, nextTach: null }, null, today, s.tachEnabled);
+    return d.nextDate ? fmtDay(d.nextDate) : d.nextTach !== null ? `tach ${fmtHundredths(d.nextTach)}` : null;
+  })();
+  const act = useAction(async () => {
+    if (!h.ok) throw new Error(h.error);
+    if (!t.ok) throw new Error(t.error);
+    if (tachKind && t.value === null) throw new Error('Enter the tach reading when it was done.');
+    if (h.value === null && t.value === null) throw new Error(`Enter the ${s.hobbsEnabled && s.tachEnabled ? 'Hobbs or tach' : s.tachEnabled ? 'tach' : 'Hobbs'} reading when it was done.`);
+    return api.recordInspection(me.id, insp.id, { date, tach: t.value, hobbs: h.value, notes: '' });
+  });
+  return (
+    <form className="form confirm-box" onSubmit={async (e) => { e.preventDefault(); setErr(''); const r = await act.run(); if (r) { toast(`${insp.name} completed${preview ? ` · next due ${preview}` : ''}`); done(); } }}>
+      <p className="confirm-title">Complete {insp.name}</p>
+      <Field id={`co-d-${insp.id}`} label="Date done"><input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} /></Field>
+      <div className="grid2">
+        {s.hobbsEnabled && <Field id={`co-h-${insp.id}`} label="Hobbs" hint={last.hobbs !== null ? `Flight log: ${fmtHundredths(last.hobbs)}` : undefined}><input className="mono" inputMode="decimal" value={hobbs} onChange={(e) => setHobbs(e.target.value)} /></Field>}
+        {s.tachEnabled && <Field id={`co-t-${insp.id}`} label={tachKind ? 'Tach (required)' : 'Tach'} hint={last.tach !== null ? `Flight log: ${fmtHundredths(last.tach)}` : undefined}><input className="mono" inputMode="decimal" value={tach} onChange={(e) => setTach(e.target.value)} /></Field>}
+      </div>
+      {preview && <p className="fine">Next due: <strong>{preview}</strong></p>}
+      {(act.error || err) && <Banner tone="danger" title={act.error?.message ?? err} />}
+      <div className="btn-row"><Button type="button" variant="ghost" onClick={done}>Cancel</Button><Button type="submit" variant="primary" icon="check" pending={act.pending}>Mark complete</Button></div>
+    </form>
   );
 }
 

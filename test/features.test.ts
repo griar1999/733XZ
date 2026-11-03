@@ -317,3 +317,16 @@ describe('Inspection next-due override', () => {
     expect(api.snapshot().inspections.find((i) => i.id === 'insp_50hr')!.lastTach).toBe(cur - 1500);
   });
 });
+
+describe('Inspection Complete', () => {
+  it('records today with Hobbs/tach and moves next due forward', async () => {
+    const api = new MockApi({ storage: mem(), now: () => NOW });
+    const { lastReadings } = await import('../src/domain/rules');
+    const lr = lastReadings(api.snapshot().flights);
+    await api.recordInspection('m1', 'insp_100hr', { date: '2026-10-10', tach: lr.tach, hobbs: lr.hobbs, notes: '' });
+    const i = api.snapshot().inspections.find((x) => x.id === 'insp_100hr')!;
+    expect(i.history[0].hobbs).toBe(lr.hobbs);
+    expect(inspectionViews(api.snapshot(), '2026-10-10').find((x) => x.insp.id === 'insp_100hr')!.due.nextTach).toBe(lr.tach! + 10000);
+    await expect(api.recordInspection('m1', 'insp_elt', { date: '2026-10-10', tach: null, hobbs: (lr.hobbs ?? 0) + 900, notes: '' })).rejects.toThrow(/Hobbs/);
+  });
+});

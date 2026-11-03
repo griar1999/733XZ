@@ -10,7 +10,7 @@ import { ensureInspections, intervalLabel, currentTach } from '../domain/inspect
 import { toLocalParts } from '../domain/time';
 import { fmtHundredths } from '../domain/decimal';
 import type { Inspection, InspectionKind } from '../domain/types';
-import { BLOCKING, canEditBooking, checkOutBlocker, findConflicts, overlaps, suggestSlot, validateFlight, validateTimes } from '../domain/rules';
+import { BLOCKING, canEditBooking, checkOutBlocker, findConflicts, overlaps, suggestSlot, validateFlight, validateTimes, lastReadings } from '../domain/rules';
 
 export interface MaintenanceInput { title: string; startUtc: string; endUtc: string; notes: string }
 export interface IssueInput { title: string; description: string; urgency: IssueUrgency; photoDataUrl?: string; groundAircraft: boolean }
@@ -454,8 +454,11 @@ export const ACTIONS: Record<string, ActionDef> = {
     const date = str(o.date, 10);
     const notes = str(o.notes, 300).trim();
     const tach = numOrNull(o.tach);
+    const hobbs = numOrNull(o.hobbs);
     const fe: Record<string, string> = {};
     const today = toLocalParts(now, db.settings.timeZone).date;
+    if (hobbs !== null && (!Number.isInteger(hobbs) || hobbs < 0)) fe.hobbs = 'Enter a Hobbs reading.';
+    else if (hobbs !== null) { const ch = lastReadings(db.flights).hobbs; if (ch !== null && hobbs > ch + 500) fe.hobbs = `That's more than 5 hours past the latest Hobbs in the flight log (${fmtHundredths(ch)}). Check the reading.`; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))) fe.date = 'Enter the date it was done.';
     else if (date > today) fe.date = 'The date can\'t be in the future.';
     else if (insp.lastDate && date < insp.lastDate) fe.date = `That's before the last one recorded (${insp.lastDate}). Use a later date.`;
@@ -468,10 +471,10 @@ export const ACTIONS: Record<string, ActionDef> = {
     insp.lastDate = date;
     insp.lastTach = insp.kind === 'tach' ? tach : tach ?? insp.lastTach;
     insp.nextDate = null; insp.nextTach = null; // a new one restarts the normal interval
-    insp.history.unshift({ date, tach: insp.kind === 'tach' ? tach : tach, notes, by: actorId, at: iso(now) });
+    insp.history.unshift({ date, tach, hobbs, notes, by: actorId, at: iso(now) });
     if (insp.history.length > 50) insp.history.length = 50;
     insp.notified = null;
-    audit(db, now, { actorId, action: 'inspection.record', entityType: 'inspection', entityId: insp.id, summary: `Recorded ${insp.name} done ${date}${insp.kind === 'tach' && tach !== null ? ` at tach ${fmtHundredths(tach)}` : ''}${notes ? ` — ${notes}` : ''}` });
+    audit(db, now, { actorId, action: 'inspection.record', entityType: 'inspection', entityId: insp.id, summary: `Recorded ${insp.name} done ${date}${tach !== null ? ` at tach ${fmtHundredths(tach)}` : ''}${hobbs !== null ? `${tach !== null ? ',' : ' at'} Hobbs ${fmtHundredths(hobbs)}` : ''}${notes ? ` — ${notes}` : ''}` });
     return insp;
   }),
 
