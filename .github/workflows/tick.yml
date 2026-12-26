@@ -10,4 +10,5 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: curl -fsS -X POST https://733xz.riarinc.com/api/tick
+      # pages.dev, not 733xz.riarinc.com: Bot Fight Mode on riarinc.com answers GitHub's servers with 403.
+      - run: curl -fsS --retry 2 -X POST https://733xz.pages.dev/api/tick
