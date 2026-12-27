@@ -409,7 +409,7 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
         <div className="kb-ftabs" role="tablist" aria-label="Frequencies">
           {freqs.map((x, i) => (
             <button key={i} role="tab" aria-selected={i === fi} className={i === fi ? 'on' : ''} onClick={() => setFsel({ ...fsel, [apt.icao]: i })}>
-              <span>{x.label}</span><strong className="mono">{x.mhz}</strong>
+              {x.label}
             </button>
           ))}
         </div>
