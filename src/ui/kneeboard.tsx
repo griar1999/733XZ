@@ -107,6 +107,7 @@ export function Kneeboard() {
   const [flip, setFlip] = useState(0);
   const [showCustom, setShowCustom] = useState(false);
   const [view, setView] = useStored<'calls' | 'airports' | 'tools'>('view', 'calls');
+  const [aptTab, setAptTab] = useStored<'dep' | 'arr'>('aptTab', 'dep');
   const [dark, setDark] = useState(isDark());
   useEffect(() => { const f = () => setDark(isDark()); window.addEventListener('theme-change', f); return () => window.removeEventListener('theme-change', f); }, []);
 
@@ -319,13 +320,20 @@ export function Kneeboard() {
       </section>
       {showCustom && <CustomForm value={custom} onChange={setCustom} />}
 
+      <div className="kb-apttabs" role="tablist" aria-label="Airport">
+        <button role="tab" aria-selected={aptTab === 'dep'} className={aptTab === 'dep' ? 'on' : ''} onClick={() => setAptTab('dep')}><span>Departure</span><strong className="mono">{from.icao}</strong><em>{from.name}</em></button>
+        <button role="tab" aria-selected={aptTab === 'arr'} className={aptTab === 'arr' ? 'on' : ''} onClick={() => setAptTab('arr')}><span>Arrival</span><strong className="mono">{to.icao}</strong><em>{to.name}</em></button>
+      </div>
+      {aptTab === 'dep' ? (<>
       <AirportCard label="Departure" apt={from} rwy={rFrom} atis={atis[from.icao] ?? null} wx={wx.data[from.icao]} wxLoading={wx.loading} wxErr={wx.err} onWx={wx.refresh}
         onRwy={(id) => setRwys({ ...rwys, [from.icao]: id })} onFlip={() => setFlips({ ...flips, [`${from.icao}:${rFrom.id}`]: rFrom.pattern === 'L' ? 'R' : 'L' })}
         onAtis={(l) => setAtis({ ...atis, [from.icao]: l ?? '' })} onTune={tune} onCopy={copy} />
+      </>) : (<>
       <AirportCard label="Arrival" apt={to} rwy={rTo} atis={atis[to.icao] ?? null} wx={wx.data[to.icao]} wxLoading={wx.loading} wxErr={wx.err} onWx={wx.refresh}
         onRwy={(id) => setRwys({ ...rwys, [to.icao]: id })} onFlip={() => setFlips({ ...flips, [`${to.icao}:${rTo.id}`]: rTo.pattern === 'L' ? 'R' : 'L' })}
         onAtis={(l) => setAtis({ ...atis, [to.icao]: l ?? '' })} onTune={tune} onCopy={copy} />
 
+      </>)}
       </>)}
       {view === 'tools' && (<>
       <div className="kb-card kb-row"><span className="fine" style={{ flex: 1 }}>Start the leg over: clears call prompts and ATIS letters, reloads COM presets.</span><Button onClick={resetAll}>Reset leg</Button></div>
@@ -367,7 +375,6 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
   return (
     <details className="kb-card kb-drawer kb-apt" open>
       <summary>
-        <span className="kb-apt-tag">{label}</span>
         <strong>{apt.icao}</strong> <span className="fine">{apt.name} · {apt.elev.toLocaleString()}′ · TPA {apt.tpa.toLocaleString()}′ · {apt.towered ? 'Towered' : 'Non-towered'}</span>
       </summary>
       {apt.towerHours && <p className="fine">{apt.towerHours}</p>}

@@ -579,6 +579,16 @@ html, body { overscroll-behavior-y: none; }
 .alt-profile figcaption { margin-top: 2px; }
 @media print { .flight-path { display: none; } }
 
+/* departure / arrival tabs */
+.kb-apttabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 14px; position: sticky; top: 0; z-index: 4; }
+.kb-apttabs button { min-height: 56px; border: 0; border-radius: 10px; background: none; cursor: pointer; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; }
+.kb-apttabs button span { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.kb-apttabs button strong { font-size: 1.15rem; }
+.kb-apttabs button em { font-style: normal; font-size: .82rem; max-width: 100%; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-apttabs button { min-height: 70px; }
+.kb-apttabs button.on { background: var(--surface); color: var(--fg); box-shadow: var(--shadow); }
+.kb-apttabs button.on span { color: var(--accent); }
+
 /* carb heat reminder */
 .kb-carb { position: sticky; top: 8px; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: #F5B83D; color: #2A1A00; border: 2px solid #C98A00; box-shadow: var(--shadow); animation: kbpulse 1.6s ease-in-out infinite; }
 .kb-carb-icon { font-size: 1.8rem; line-height: 1; }
