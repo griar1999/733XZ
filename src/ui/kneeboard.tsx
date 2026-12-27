@@ -397,12 +397,6 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
           })}
         </div>
         <button className={`kb-side ${rwy.pattern === 'R' ? 'right' : ''}`} onClick={onFlip} aria-label="Switch traffic pattern side">{rwy.pattern === 'L' ? 'Left traffic' : 'Right traffic'}</button>
-        {apt.towered && (
-          <select aria-label={`${label} ATIS letter`} value={atis ?? ''} onChange={(e) => onAtis(e.target.value || null)}>
-            <option value="">ATIS —</option>
-            {ATIS_LETTERS.map((l) => <option key={l} value={l}>Info {l}</option>)}
-          </select>
-        )}
       </div>
       {rwy.note && <p className="fine">{rwy.note}</p>}
       {f && (<div className="kb-ftabs-wrap">
@@ -425,7 +419,11 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
           </span>
         </div>
       </div>)}
-      <WxBlock entry={wx} loading={wxLoading} err={wxErr} onRefresh={onWx} />
+      <WxBlock entry={wx} loading={wxLoading} err={wxErr} onRefresh={onWx} aside={apt.towered ? (
+        <select className="kb-atis-sel" aria-label={`${label} ATIS letter`} value={atis ?? ''} onChange={(e) => onAtis(e.target.value || null)}>
+          <option value="">ATIS —</option>
+          {ATIS_LETTERS.map((l) => <option key={l} value={l}>Info {l}</option>)}
+        </select>) : undefined} />
       {apt.hazards.length > 0 && <ul className="kb-haz">{apt.hazards.map((h, i) => <li key={i} className={h.level}><Icon name="alert" size={18} /> {h.text}</li>)}</ul>}
     </details>
   );

@@ -49,7 +49,7 @@ export function metarSummary(m: Metar): string {
   ].filter(Boolean).join(' · ');
 }
 
-export function WxBlock({ entry, loading, err, onRefresh }: { entry: WxEntry | undefined; loading: boolean; err: string; onRefresh: () => void }) {
+export function WxBlock({ entry, loading, err, onRefresh, aside }: { entry: WxEntry | undefined; loading: boolean; err: string; onRefresh: () => void; aside?: React.ReactNode }) {
   const [raw, setRaw] = useState(false);
   const m = entry?.metar ?? null;
   const age = ageMin(m?.time ?? null);
@@ -59,6 +59,7 @@ export function WxBlock({ entry, loading, err, onRefresh }: { entry: WxEntry | u
         {m?.cat && <span className={`kb-cat cat-${m.cat}`}>{m.cat}</span>}
         <strong>METAR</strong>
         {age !== null && <span className={`kb-wx-age ${age > 75 ? 'old' : ''}`}>{age < 60 ? `${age} min ago` : `${Math.floor(age / 60)} h ${age % 60} min ago`}</span>}
+        {aside && <span className="kb-wx-aside">{aside}</span>}
         <button className="link small" onClick={onRefresh} disabled={loading}>{loading ? 'Updating…' : 'Refresh'}</button>
       </div>
       {m ? (
