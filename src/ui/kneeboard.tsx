@@ -196,6 +196,17 @@ export function Kneeboard() {
     try { const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Call notifications are on' : 'Notifications are blocked in Settings', p === 'granted' ? 'success' : 'error'); } catch { toast('Notifications are not available here', 'error'); }
   };
 
+  const statusRef = useRef<HTMLDivElement>(null);
+  const [stickTop, setStickTop] = useState(0);
+  useEffect(() => {
+    // Let the COM/squawk row scroll away; keep only the GPS bar pinned.
+    const el = statusRef.current; if (!el) return;
+    const measure = () => { const top = el.querySelector<HTMLElement>('.kb-status-top'); setStickTop(top ? -(top.offsetHeight + 12) : 0); };
+    measure();
+    const ro = new ResizeObserver(measure); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const shown = tab === 'all' ? calls : calls.filter((c) => c.tab === tab);
   const nextCall = prompt?.call ?? calls.find((c) => isActive(c, stage)) ?? null;
   const activeTab = stage ? STAGE_TAB[stage] : null;
@@ -205,7 +216,7 @@ export function Kneeboard() {
   return (
     <div className="kb">
       {/* status bar */}
-      <div className="kb-status" role="region" aria-label="Status">
+      <div className="kb-status" role="region" aria-label="Status" ref={statusRef} style={{ top: stickTop }}>
         <div className="kb-status-top">
           <span className="kb-tail">N{tail}</span>
           <ComPill n={1} a={com.c1a} s={com.c1s} la={com.l1a} ls={com.l1s} onSwap={() => swap(1)} flip={flip === 1} />
