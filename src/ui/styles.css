@@ -782,3 +782,16 @@ html, body { overscroll-behavior-y: none; }
   .kb-rwynote { font-size: .95rem; }
   .kb-chip { min-height: 34px; padding: 0 10px; font-size: .8rem; }
 }
+
+/* phone: GPS / screen lights inside COM2 */
+.kb-com2wrap { position: relative; display: grid; min-width: 0; }
+.kb-lights { display: none; }
+@media (max-width: 480px) {
+  .kb-chip-tog { display: none; }
+  .kb-com2wrap .kb-com { padding-right: 46px; }
+  .kb-lights { display: flex; flex-direction: column; justify-content: space-around; position: absolute; top: 4px; bottom: 4px; right: 4px; gap: 2px; }
+  .kb-lights button { width: 40px; flex: 1; border: 0; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); }
+  .kb-lights i { width: 12px; height: 12px; border-radius: 50%; background: var(--line); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  .kb-lights button.on i { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .kb-lights small { font-size: .55rem; font-weight: 700; letter-spacing: .05em; }
+}

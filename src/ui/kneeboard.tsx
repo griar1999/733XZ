@@ -208,7 +208,13 @@ export function Kneeboard() {
         <div className="kb-status-top">
           <span className="kb-tail">N{tail}</span>
           <ComPill n={1} a={com.c1a} s={com.c1s} la={com.l1a} ls={com.l1s} onSwap={() => swap(1)} flip={flip === 1} />
-          <ComPill n={2} a={com.c2a} s={com.c2s} la={com.l2a} ls={com.l2s} onSwap={() => swap(2)} flip={flip === 2} />
+          <div className="kb-com2wrap">
+            <ComPill n={2} a={com.c2a} s={com.c2s} la={com.l2a} ls={com.l2s} onSwap={() => swap(2)} flip={flip === 2} />
+            <span className="kb-lights">
+              <button className={gpsOn ? 'on' : ''} aria-pressed={gpsOn} aria-label={gpsOn ? 'GPS on. Tap to turn off.' : 'GPS off. Tap to start.'} onClick={() => setGpsOn(!gpsOn)}><i /><small>GPS</small></button>
+              <button className={keepAwake ? 'on' : ''} aria-pressed={keepAwake} aria-label={keepAwake ? 'Screen stays on. Tap to let it sleep.' : 'Screen can sleep. Tap to keep it on.'} onClick={() => setKeepAwake(!keepAwake)}><i /><small>SCRN</small></button>
+            </span>
+          </div>
           <Squawk />
         </div>
         <div className={`kb-gps ${fix ? 'live' : ''}`}>
@@ -227,8 +233,8 @@ export function Kneeboard() {
             : <span>{gpsOn ? (gps.err || 'Waiting for a GPS fix…') : 'GPS off'}</span>}
           {fix?.accM != null && fix.accM > 100 && <span className="kb-warn"><Icon name="alert" size={16} /> GPS accuracy ±{Math.round(fix.accM)} m</span>}
           <div className="kb-gps-btns">
-            <button className={`kb-chip ${gpsOn ? 'on' : ''}`} aria-pressed={gpsOn} aria-label={gpsOn ? 'Turn GPS off' : 'Start GPS'} onClick={() => setGpsOn(!gpsOn)}>GPS</button>
-            <button className={`kb-chip ${keepAwake ? 'on' : ''}`} aria-pressed={keepAwake} aria-label={keepAwake ? 'Let the screen sleep' : 'Keep the screen on'} onClick={() => setKeepAwake(!keepAwake)}>Screen on</button>
+            <button className={`kb-chip kb-chip-tog ${gpsOn ? 'on' : ''}`} aria-pressed={gpsOn} aria-label={gpsOn ? 'Turn GPS off' : 'Start GPS'} onClick={() => setGpsOn(!gpsOn)}>GPS</button>
+            <button className={`kb-chip kb-chip-tog ${keepAwake ? 'on' : ''}`} aria-pressed={keepAwake} aria-label={keepAwake ? 'Let the screen sleep' : 'Keep the screen on'} onClick={() => setKeepAwake(!keepAwake)}>Screen on</button>
             <button className="kb-chip kb-chip-icon" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={dark} onClick={() => setThemePref(dark ? 'light' : 'dark')}>{dark ? '☀︎' : '☾'}</button>
           </div>
         </div>
