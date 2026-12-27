@@ -2,7 +2,7 @@
 :root {
   /* Orange / white / gray. Dark set below. */
   --bg: #F3F3F4; --surface: #FFFFFF; --surface-2: #EFEFF1; --line: #DADADE; --fg: #1E1E21; --muted: #5E5E66;
-  --ink: #2A2A2E; --ink-2: #4A4A50; --accent: #C2410C; --accent-hi: #E8590C; --accent-soft: #FFEDE1; --on-primary: #FFFFFF;
+  --ink: #2A2A2E; --ink-2: #4A4A50; --accent: #C2410C; --accent-hi: #E8590C; --accent-soft: #FFEDE1; --on-primary: #FFFFFF; --accent-btn: #A9420F;
   --ok: #1B7A4B; --ok-bg: #E4F4EA; --warn: #8A5300; --warn-bg: #FFF4DC; --danger: #B3261E; --danger-bg: #FCE8E6; --info-bg: #EEEEF1;
   --ev-booking: #4A4A50; --ev-booking-fg: #FFFFFF; --ev-mine: #D9480F; --ev-mx-a: #FFF4DC; --ev-mx-b: #FBE3B8; --ev-mx-fg: #6B3F00;
   --shadow: 0 1px 2px rgba(30,30,33,.06), 0 4px 16px rgba(30,30,33,.06);
@@ -16,7 +16,7 @@
 /* Dark: picked in the app, or following the phone when set to Automatic. */
 :root[data-theme="dark"] {
   --bg: #141416; --surface: #1D1D20; --surface-2: #28282C; --line: #3A3A40; --fg: #F2F2F4; --muted: #A6A6AE;
-  --ink: #3A3A40; --ink-2: #5A5A62; --accent: #F2701E; --accent-hi: #FF8A3D; --accent-soft: #3A2215; --on-primary: #FFFFFF;
+  --ink: #3A3A40; --ink-2: #5A5A62; --accent: #EC7A3C; --accent-hi: #F59156; --accent-soft: #33221A; --on-primary: #FFF4EC; --accent-btn: #9E4512;
   --ok: #5BD08A; --ok-bg: #12301F; --warn: #F5B83D; --warn-bg: #3A2D0F; --danger: #FF7A70; --danger-bg: #3D1714; --info-bg: #28282C;
   --ev-booking: #5A5A62; --ev-booking-fg: #FFFFFF; --ev-mine: #E8590C; --ev-mx-a: #3A2D0F; --ev-mx-b: #4A3812; --ev-mx-fg: #F5D9A0;
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.35);
@@ -25,7 +25,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
   --bg: #141416; --surface: #1D1D20; --surface-2: #28282C; --line: #3A3A40; --fg: #F2F2F4; --muted: #A6A6AE;
-  --ink: #3A3A40; --ink-2: #5A5A62; --accent: #F2701E; --accent-hi: #FF8A3D; --accent-soft: #3A2215; --on-primary: #FFFFFF;
+  --ink: #3A3A40; --ink-2: #5A5A62; --accent: #EC7A3C; --accent-hi: #F59156; --accent-soft: #33221A; --on-primary: #FFF4EC; --accent-btn: #9E4512;
   --ok: #5BD08A; --ok-bg: #12301F; --warn: #F5B83D; --warn-bg: #3A2D0F; --danger: #FF7A70; --danger-bg: #3D1714; --info-bg: #28282C;
   --ev-booking: #5A5A62; --ev-booking-fg: #FFFFFF; --ev-mine: #E8590C; --ev-mx-a: #3A2D0F; --ev-mx-b: #4A3812; --ev-mx-fg: #F5D9A0;
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.35);
@@ -99,7 +99,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn:hover:not(:disabled) { border-color: var(--accent); }
 .btn-lg { min-height: 54px; font-size: 1.02rem; padding: 0 20px; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-primary); }
-.btn-primary:hover:not(:disabled) { background: var(--accent-hi); border-color: var(--accent-hi); }
+.btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--accent); }
 .btn-block { width: 100%; }
@@ -692,8 +692,27 @@ html, body { overscroll-behavior-y: none; }
 .restrict-list li.grounded { color: var(--danger); }
 
 /* dark-mode touch-ups */
-:root[data-theme="dark"] .btn-primary, :root[data-theme="dark"] .kb-tabs button.on, :root[data-theme="dark"] .kb-now, :root[data-theme="dark"] .kb-apt-tag { background: #D9560F; border-color: #D9560F; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn-primary, :root:not([data-theme="light"]) .kb-tabs button.on, :root:not([data-theme="light"]) .kb-now, :root:not([data-theme="light"]) .kb-apt-tag { background: #D9560F; border-color: #D9560F; } }
 .theme-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .theme-pick button { min-height: 64px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--fg); }
 .theme-pick button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+/* softer orange for solid buttons and tags */
+.btn-primary { background: var(--accent-btn); border-color: var(--accent-btn); color: var(--on-primary); }
+.btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+.kb-tabs button.on, .kb-apts button.on, .kb-side.right, .kb-now, .kb-apt-tag { background: var(--accent-btn); border-color: var(--accent-btn); color: var(--on-primary); }
+.btn.kb-on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+/* weather */
+.kb-wx { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: var(--surface-2); }
+.kb-wx-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kb-wx-head .link { margin-left: auto; }
+.kb-wx-age { font-size: .82rem; color: var(--muted); font-weight: 600; } .kb-wx-age.old { color: var(--danger); }
+.kb-wx-sum { margin: 0; font-weight: 700; font-size: 1.02rem; line-height: 1.4; }
+.kb-wx-raw { margin: 0; font-size: .82rem; color: var(--muted); overflow-wrap: anywhere; }
+.kb-taf summary { cursor: pointer; font-weight: 700; font-size: .85rem; color: var(--muted); min-height: 32px; display: flex; align-items: center; }
+.kb-taf p { margin: 2px 0; font-size: .82rem; overflow-wrap: anywhere; }
+.kb-cat { font-family: var(--f-mono); font-weight: 800; font-size: .75rem; padding: 2px 8px; border-radius: 6px; color: #fff; letter-spacing: .04em; }
+.cat-VFR { background: #1B7A4B; } .cat-MVFR { background: #2563C9; } .cat-IFR { background: #B3261E; } .cat-LIFR { background: #9333B5; }
+.kb-rwys button { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; min-height: 48px; }
+.kb-rwys small { font-size: .68rem; font-family: var(--f-mono); font-weight: 700; color: var(--ok); } .kb-rwys small.tail { color: var(--danger); }
+.kb-best { color: var(--accent); margin-left: 2px; font-size: .8rem; }

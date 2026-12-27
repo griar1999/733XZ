@@ -5,6 +5,8 @@ import { useApp } from './context';
 import { Button, Icon } from './components';
 import { useStored } from './kbStore';
 import { isDark, setThemePref } from './theme';
+import { useWx, WxBlock, metarSummary, type WxEntry } from './wxUi';
+import { bestRunway, windComponents } from '../domain/wx';
 import { AircraftNumbers, DataAgeBanner, DivertBar, EngineFlow, DensityAltitudeTool, TodTool, Squawk, BackupCard, speak, canSpeak } from './kneeboardTools';
 import {
   AIRPORTS, ATIS_LETTERS, bearing, blankCustom, buildLegCalls, carbHeatDue, cardinal, comPresets, distanceNm, legStage, legTriggers, msToKt, mToFt, nextTrigger,
@@ -114,6 +116,7 @@ export function Kneeboard() {
   const from = resolve(fromId), to = resolve(toId);
   const rwyOf = (a: KbAirport) => { const r = a.runways.find((x) => x.id === rwys[a.icao]) ?? a.runways[0]; return { ...r, pattern: flips[`${a.icao}:${r.id}`] ?? r.pattern }; };
   const rFrom = rwyOf(from), rTo = rwyOf(to);
+  const wx = useWx([from.icao, to.icao]);
 
   const gps = useGps(gpsOn);
   const fix = gps.fix;
@@ -129,7 +132,10 @@ export function Kneeboard() {
   const calls = useMemo(() => buildLegCalls(from, to,
     { callsign, runway: rFrom, nm: nFrom?.nm ?? null, fromBrg: nFrom?.fromBrg ?? null, altFt: fix?.altFt ?? null, atis: atis[from.icao] ?? null },
     { callsign, runway: rTo, nm: nTo?.nm ?? null, fromBrg: nTo?.fromBrg ?? null, altFt: fix?.altFt ?? null, atis: atis[to.icao] ?? null }),
-  [from, to, callsign, rFrom, rTo, nFrom, nTo, fix?.altFt, atis]);
+  [from, to, callsign, rFrom, rTo, nFrom, nTo, fix?.altFt, atis]).map((c) => {
+    const w = c.id === 'dwx' ? wx.data[from.icao] : c.id === 'awx' ? wx.data[to.icao] : undefined;
+    return w?.metar ? { ...c, tip: `Latest METAR: ${metarSummary(w.metar)}${w.metar.cat ? ` (${w.metar.cat})` : ''}. ${c.tip ?? ''}`.trim() } : c;
+  });
 
   // New leg: start the prompts over and load departure frequencies.
   const legKey = `${from.icao}>${to.icao}`;
@@ -219,8 +225,8 @@ export function Kneeboard() {
           {fix?.accM != null && fix.accM > 100 && <span className="kb-warn"><Icon name="alert" size={16} /> GPS accuracy ±{Math.round(fix.accM)} m</span>}
         </div>
         <div className="kb-gps-btns">
-          <Button size="md" variant={gpsOn ? 'primary' : 'secondary'} onClick={() => setGpsOn(!gpsOn)}>{gpsOn ? 'GPS on' : 'Start GPS'}</Button>
-          <Button size="md" variant={keepAwake ? 'primary' : 'secondary'} aria-pressed={keepAwake} onClick={() => setKeepAwake(!keepAwake)}>{keepAwake ? 'Screen stays on' : 'Screen can sleep'}</Button>
+          <Button size="md" className={gpsOn ? 'kb-on' : ''} aria-pressed={gpsOn} onClick={() => setGpsOn(!gpsOn)}>{gpsOn ? 'GPS on' : 'Start GPS'}</Button>
+          <Button size="md" className={keepAwake ? 'kb-on' : ''} aria-pressed={keepAwake} onClick={() => setKeepAwake(!keepAwake)}>{keepAwake ? 'Screen stays on' : 'Screen can sleep'}</Button>
           <button className="kb-iconbtn" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={dark} onClick={() => setThemePref(dark ? 'light' : 'dark')}>{dark ? '☀︎' : '☾'}</button>
         </div>
       </div>
@@ -313,10 +319,10 @@ export function Kneeboard() {
       </section>
       {showCustom && <CustomForm value={custom} onChange={setCustom} />}
 
-      <AirportCard label="Departure" apt={from} rwy={rFrom} atis={atis[from.icao] ?? null}
+      <AirportCard label="Departure" apt={from} rwy={rFrom} atis={atis[from.icao] ?? null} wx={wx.data[from.icao]} wxLoading={wx.loading} wxErr={wx.err} onWx={wx.refresh}
         onRwy={(id) => setRwys({ ...rwys, [from.icao]: id })} onFlip={() => setFlips({ ...flips, [`${from.icao}:${rFrom.id}`]: rFrom.pattern === 'L' ? 'R' : 'L' })}
         onAtis={(l) => setAtis({ ...atis, [from.icao]: l ?? '' })} onTune={tune} onCopy={copy} />
-      <AirportCard label="Arrival" apt={to} rwy={rTo} atis={atis[to.icao] ?? null}
+      <AirportCard label="Arrival" apt={to} rwy={rTo} atis={atis[to.icao] ?? null} wx={wx.data[to.icao]} wxLoading={wx.loading} wxErr={wx.err} onWx={wx.refresh}
         onRwy={(id) => setRwys({ ...rwys, [to.icao]: id })} onFlip={() => setFlips({ ...flips, [`${to.icao}:${rTo.id}`]: rTo.pattern === 'L' ? 'R' : 'L' })}
         onAtis={(l) => setAtis({ ...atis, [to.icao]: l ?? '' })} onTune={tune} onCopy={copy} />
 
@@ -326,7 +332,7 @@ export function Kneeboard() {
       <AircraftNumbers />
       <EngineFlow />
       <TodTool apt={to} fix={fix} nm={nTo?.nm ?? null} />
-      <DensityAltitudeTool apt={from} />
+      <DensityAltitudeTool apt={from} metar={wx.data[from.icao]?.metar ?? null} />
       <BackupCard />
 
       </>)}
@@ -345,8 +351,8 @@ export function KneeboardScreen() {
   );
 }
 
-function AirportCard({ label, apt, rwy, atis, onRwy, onFlip, onAtis, onTune, onCopy }: {
-  label: string; apt: KbAirport; rwy: KbRunway; atis: string | null;
+function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy, onFlip, onAtis, onTune, onCopy }: {
+  label: string; apt: KbAirport; rwy: KbRunway; atis: string | null; wx?: WxEntry; wxLoading: boolean; wxErr: string; onWx: () => void;
   onRwy: (id: string) => void; onFlip: () => void; onAtis: (l: string | null) => void;
   onTune: (mhz: string, r: 1 | 2, label?: string) => void; onCopy: (t: string, what?: string) => void;
 }) {
@@ -365,10 +371,20 @@ function AirportCard({ label, apt, rwy, atis, onRwy, onFlip, onAtis, onTune, onC
         <strong>{apt.icao}</strong> <span className="fine">{apt.name} · {apt.elev.toLocaleString()}′ · TPA {apt.tpa.toLocaleString()}′ · {apt.towered ? 'Towered' : 'Non-towered'}</span>
       </summary>
       {apt.towerHours && <p className="fine">{apt.towerHours}</p>}
+      <WxBlock entry={wx} loading={wxLoading} err={wxErr} onRefresh={onWx} />
       <div className="kb-row">
         <span className="kb-lbl">Runway</span>
-        <div className="segmented" role="group" aria-label={`${label} runway`}>
-          {apt.runways.filter((r) => r.id).map((r) => <button key={r.id} className={rwy.id === r.id ? 'on' : ''} onClick={() => onRwy(r.id)}>{r.id}</button>)}
+        <div className="segmented kb-rwys" role="group" aria-label={`${label} runway`}>
+          {apt.runways.filter((r) => r.id).map((r) => {
+            const c = windComponents(wx?.metar?.wind ?? null, r, apt.magVar);
+            const best = bestRunway(apt, wx?.metar?.wind ?? null) === r.id;
+            return (
+              <button key={r.id} className={rwy.id === r.id ? 'on' : ''} onClick={() => onRwy(r.id)} aria-label={`Runway ${r.id}${c ? `, headwind ${c.head}, crosswind ${Math.abs(c.cross)}` : ''}${best ? ', best for the wind' : ''}`}>
+                <span>{r.id}{best && <span className="kb-best" aria-hidden="true">★</span>}</span>
+                {c && (c.head !== 0 || c.cross !== 0) && <small className={c.head < 0 ? 'tail' : ''}>{c.head < 0 ? `T${-c.head}` : `H${c.head}`} X{Math.abs(c.cross)}</small>}
+              </button>
+            );
+          })}
         </div>
         <button className={`kb-side ${rwy.pattern === 'R' ? 'right' : ''}`} onClick={onFlip} aria-label="Switch traffic pattern side">{rwy.pattern === 'L' ? 'Left traffic' : 'Right traffic'}</button>
         {apt.towered && (

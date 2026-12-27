@@ -209,14 +209,17 @@ export function TodTool({ apt, fix, nm }: { apt: KbAirport; fix: Fix | null; nm:
 }
 
 // ---------- density altitude ----------
-export function DensityAltitudeTool({ apt }: { apt: KbAirport }) {
+export function DensityAltitudeTool({ apt, metar }: { apt: KbAirport; metar?: import('../domain/wx').Metar | null }) {
   const [elevIn, setElevIn] = useState('');
   const [oat, setOat] = useStored<string>('daOat', '');
   const [unit, setUnit] = useStored<'C' | 'F'>('daUnit', 'C');
-  const [altim, setAltim] = useStored<string>('daAltim', '29.92');
+  const [altim, setAltim] = useStored<string>('daAltimIn', '');
   useEffect(() => { setElevIn(''); }, [apt.icao]);
   const elev = num(elevIn) ?? apt.elev;
-  const o = num(oat), a = num(altim);
+  // blank boxes use the departure METAR (temperature °C, altimeter)
+  const fromMetar = metar && metar.station === apt.icao;
+  const o = num(oat) ?? (fromMetar && metar!.tempC !== null ? (unit === 'F' ? metar!.tempC * 9 / 5 + 32 : metar!.tempC) : null);
+  const a = num(altim) ?? (fromMetar && metar!.altim !== null ? metar!.altim : 29.92);
   const r = o !== null && a !== null && a > 27 && a < 32 ? densityAltitude(elev, unit === 'F' ? fToC(o) : o, a) : null;
   const high = r && r.da - elev > 2000;
   return (
@@ -224,9 +227,9 @@ export function DensityAltitudeTool({ apt }: { apt: KbAirport }) {
       <summary><Icon name="alert" size={20} /> Density altitude <span className="fine">{apt.icao || 'field'} elev {apt.elev.toLocaleString()}′</span></summary>
       <div className="kb-row">
         <label className="kb-mini">Field elev<input inputMode="numeric" placeholder={String(apt.elev)} value={elevIn} onChange={(e) => setElevIn(e.target.value)} /></label>
-        <label className="kb-mini">OAT °{unit}<input inputMode="decimal" value={oat} onChange={(e) => setOat(e.target.value)} /></label>
+        <label className="kb-mini">OAT °{unit}<input inputMode="decimal" placeholder={o !== null && !oat ? `${Math.round(o)} METAR` : ''} value={oat} onChange={(e) => setOat(e.target.value)} /></label>
         <div className="segmented small" role="group" aria-label="Temperature unit">{(['C', 'F'] as const).map((x) => <button key={x} className={unit === x ? 'on' : ''} onClick={() => setUnit(x)}>°{x}</button>)}</div>
-        <label className="kb-mini">Altimeter<input inputMode="decimal" value={altim} onChange={(e) => setAltim(e.target.value)} /></label>
+        <label className="kb-mini">Altimeter<input inputMode="decimal" placeholder={!altim ? `${(a ?? 29.92).toFixed(2)}${fromMetar && metar!.altim !== null ? ' METAR' : ''}` : ''} value={altim} onChange={(e) => setAltim(e.target.value)} /></label>
       </div>
       {r ? (
         <div className={`kb-out ${high ? 'warn' : ''}`}>
@@ -236,6 +239,7 @@ export function DensityAltitudeTool({ apt }: { apt: KbAirport }) {
           {high && <span className="kb-warn"><Icon name="alert" size={16} /> {(r.da - elev).toLocaleString()} ft above the field — check takeoff distance and climb in the POH.</span>}
         </div>
       ) : <p className="fine">Enter OAT and altimeter from the AWOS/ATIS.</p>}
+      {r && fromMetar && !oat && !altim && <p className="fine">From the {apt.icao} METAR. Type in the boxes to use your own numbers.</p>}
     </details>
   );
 }

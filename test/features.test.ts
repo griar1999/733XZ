@@ -445,3 +445,45 @@ describe('Carb heat reminder', () => {
     expect(carbHeatDue('arrival', null, 510)).toBe(false);
   });
 });
+
+import { parseMetar, splitReports, tafLines, windComponents, bestRunway, flightCategory } from '../src/domain/wx';
+describe('METAR / TAF', () => {
+  const now = new Date('2026-12-27T10:30:00Z');
+  it('decodes a METAR', () => {
+    const m = parseMetar('METAR KBFL 270953Z 31012G20KT 1 1/2SM -RA BR BKN008 OVC015 08/06 A3002 RMK AO2 SLP165', now)!;
+    expect(m.station).toBe('KBFL'); expect(m.time).toBe('2026-12-27T09:53:00.000Z');
+    expect(m.wind).toEqual({ dir: 310, spd: 12, gust: 20, vrb: false });
+    expect(m.visSm).toBe(1.5); expect(m.ceiling).toBe(800); expect(m.cat).toBe('IFR');
+    expect(m.tempC).toBe(8); expect(m.dewC).toBe(6); expect(m.altim).toBe(30.02); expect(m.wx).toBe('-RA BR');
+    const c = parseMetar('KTSP 271015Z AUTO 00000KT 10SM CLR M02/M07 A3021 RMK AO2', now)!;
+    expect(c.wind!.spd).toBe(0); expect(c.cat).toBe('VFR'); expect(c.tempC).toBe(-2); expect(c.clouds).toBe('Clear'); expect(c.auto).toBe(true);
+    expect(parseMetar('KHND 271000Z VRB04KT P6SM SCT250 12/M04 A3010', now)!.wind!.vrb).toBe(true);
+    expect(flightCategory(2500, 10)).toBe('MVFR'); expect(flightCategory(null, 0.5)).toBe('LIFR');
+  });
+  it('splits multi-station text and formats a TAF', () => {
+    const r = splitReports('METAR KBFL 270953Z 31012KT 10SM CLR 08/06 A3002\nKTSP 271015Z AUTO 00000KT 10SM CLR M02/M07 A3021', 'metar');
+    expect(Object.keys(r)).toEqual(['KBFL', 'KTSP']);
+    const t = splitReports('TAF KBFL 270520Z 2706/2806 VRB03KT P6SM SKC\n      FM271800 31010KT P6SM FEW200\nTAF KFAT 270520Z 2706/2806 00000KT 1/4SM FG', 'taf');
+    expect(Object.keys(t)).toEqual(['KBFL', 'KFAT']);
+    expect(tafLines(t.KBFL)).toEqual(['TAF KBFL 270520Z 2706/2806 VRB03KT P6SM SKC', 'FM271800 31010KT P6SM FEW200']);
+  });
+  it('wind components and best runway', () => {
+    const tsp = AIRPORTS.find((a) => a.icao === 'KTSP')!;
+    const w = { dir: 300, spd: 20, gust: null, vrb: false };
+    // rwy 29 = 290°M = 304°T; wind 300°T → almost straight down the runway
+    expect(windComponents(w, tsp.runways[0], tsp.magVar)).toEqual({ head: 20, cross: -1, gustCross: null });
+    expect(windComponents(w, tsp.runways[1], tsp.magVar)!.head).toBe(-20);
+    expect(bestRunway(tsp, w)).toBe('29');
+    expect(bestRunway(tsp, { dir: 120, spd: 8, gust: null, vrb: false })).toBe('11');
+    expect(bestRunway(tsp, { dir: 120, spd: 2, gust: null, vrb: false })).toBeNull();
+  });
+});
+describe('METAR visibility text', () => {
+  it('reads SM correctly', () => {
+    const n = new Date('2026-12-27T10:30:00Z');
+    expect(parseMetar('KBFL 270953Z 31009KT 10SM CLR 12/02 A3018', n)!.visText).toBe('10 SM');
+    expect(parseMetar('KBFL 270953Z 31009KT P6SM CLR 12/02 A3018', n)!.visText).toBe('>6 SM');
+    expect(parseMetar('KBFL 270953Z 31009KT M1/4SM FG VV001 12/12 A3018', n)!.visText).toBe('<1/4 SM');
+    expect(parseMetar('KBFL 270953Z 31009KT 1 1/2SM BR 12/10 A3018', n)!.visText).toBe('1 1/2 SM');
+  });
+});
