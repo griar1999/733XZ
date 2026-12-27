@@ -64,7 +64,7 @@ export function WxBlock({ entry, loading, err, onRefresh, aside }: { entry: WxEn
       </div>
       {m ? (
         <>
-          <div className="kb-wx-sumrow"><p className="kb-wx-sum">{metarSummary(m)}</p>{aside}</div>
+          <div className="kb-wx-sumrow kb-wx-sum">{metarSummary(m).split(' · ').map((t, i, a) => <span key={i}>{t}{i < a.length - 1 ? ' ·' : ''}</span>)}{aside && <span className="kb-wx-atis">{aside}</span>}</div>
           {raw && <p className="kb-wx-raw mono">{m.raw}</p>}
           {entry!.taf.length > 0 && (
             <details className="kb-taf">
