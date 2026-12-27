@@ -795,3 +795,5 @@ html, body { overscroll-behavior-y: none; }
   .kb-lights button.on i { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
   .kb-lights small { font-size: .55rem; font-weight: 700; letter-spacing: .05em; }
 }
+
+.kb-rwyrow .kb-rwynote { align-self: center; }

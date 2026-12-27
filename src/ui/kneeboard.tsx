@@ -425,8 +425,8 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
         </div>
         <button className={`kb-side ${rwy.pattern === 'R' ? 'right' : ''}`} onClick={onFlip} aria-label="Switch traffic pattern side">{rwy.pattern === 'L' ? 'Left traffic' : 'Right traffic'}</button>
         {apt.runways.find((x) => x.id === rwy.id)?.pattern !== rwy.pattern && <span className="kb-side-chg">Changed from published <button className="link small" onClick={onFlip}>Reset</button></span>}
+        {rwy.note && <span className="kb-rwynote">{rwy.note}</span>}
       </div>
-      {rwy.note && <p className="kb-rwynote">{rwy.note}</p>}
       <WxBlock entry={wx} loading={wxLoading} err={wxErr} onRefresh={onWx} aside={apt.towered ? (
         <select className="kb-atis-sel" aria-label={`${label} ATIS letter`} value={atis ?? ''} onChange={(e) => onAtis(e.target.value || null)}>
           <option value="">ATIS —</option>
