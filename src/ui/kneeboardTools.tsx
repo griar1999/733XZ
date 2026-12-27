@@ -127,7 +127,7 @@ interface EngineNotes { climb: string; cruise: string; descent: string; usable: 
 const ENGINE_DEFAULTS: EngineNotes = {
   climb: 'Max rate 73 KIAS; cruise climb 85–90 KIAS (GFC 500 IAS mode). About 600 fpm at 13 gph (83 KTAS). Keep CHTs below 380°F.',
   cruise: '120 KTAS at 10 gph, planned at 6,500′. Cross-check the EDM-900 fuel totalizer against the gauges.',
-  descent: '112 KIAS at −500 FPM (GFC 500 VS mode), about 7.5 gph. Keep power up — about 18–20" MP, or the matching RPM with a fixed-pitch prop — to stay clear of the EDM-900 CLD shock-cooling alarm (−40°F/min).',
+  descent: '112 KIAS at −500 FPM (GFC 500 VS mode), about 7.5 gph. CARB HEAT ON below 2,500′ AGL and before reducing power. Keep power up — about 18–20" MP, or the matching RPM with a fixed-pitch prop — to stay clear of the EDM-900 CLD shock-cooling alarm (−40°F/min).',
   usable: String(N733XZ.fuel.usable), burn: String(N733XZ.cruise.gph),
 };
 export function EngineFlow() {

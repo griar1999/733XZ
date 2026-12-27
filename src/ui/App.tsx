@@ -8,23 +8,30 @@ import { CalendarScreen } from './calendar';
 import { MaintenanceDetail, MoreScreen } from './more';
 import { fmtDateTime } from '../domain/time';
 import { PullToRefresh, SyncBar } from './appShell';
+import { KneeboardScreen } from './kneeboard';
 
-const NAV: { id: Tab; label: string; icon: string }[] = [
-  { id: 'home', label: 'Home', icon: 'home' },
-  { id: 'calendar', label: 'Calendar', icon: 'calendar' },
-  { id: 'bookings', label: 'My Bookings', icon: 'bookings' },
-  { id: 'log', label: 'Flight Log', icon: 'log' },
-  { id: 'more', label: 'More', icon: 'more' },
-];
+// Admins get the Kneeboard in the bar (Flight Log moves under More); pilots keep Flight Log.
+function navFor(admin: boolean): { id: Tab; label: string; icon: string }[] {
+  return [
+    { id: 'home', label: 'Home', icon: 'home' },
+    { id: 'calendar', label: 'Calendar', icon: 'calendar' },
+    { id: 'bookings', label: 'My Bookings', icon: 'bookings' },
+    admin ? { id: 'kneeboard', label: 'Kneeboard', icon: 'plane' } : { id: 'log', label: 'Flight Log', icon: 'log' },
+    { id: 'more', label: 'More', icon: 'more' },
+  ];
+}
 
 export function App() {
   const { db, me, setMe, tab, setTab, modal, toasts, offline, tz, live, fromCache, refresh } = useApp();
   const [loading, setLoading] = useState(true);
   useEffect(() => { const t = setTimeout(() => setLoading(false), 350); return () => clearTimeout(t); }, []);
   useEffect(() => { document.title = db.settings.appName; }, [db.settings.appName]);
+  const isAdmin = me.role === 'admin';
+  const NAV = navFor(isAdmin);
+  const navOn = (id: Tab) => tab === id || (isAdmin && id === 'more' && tab === 'log');
 
   const screen = loading ? <div className="screen"><Skeleton lines={4} /><Skeleton lines={3} /></div>
-    : tab === 'home' ? <Home /> : tab === 'calendar' ? <CalendarScreen /> : tab === 'bookings' ? <MyBookings /> : tab === 'log' ? <FlightLog /> : <MoreScreen />;
+    : tab === 'home' ? <Home /> : tab === 'calendar' ? <CalendarScreen /> : tab === 'bookings' ? <MyBookings /> : tab === 'log' ? <FlightLog /> : tab === 'kneeboard' ? (isAdmin ? <KneeboardScreen /> : <Home />) : <MoreScreen />;
 
   return (
     <div className="shell">
@@ -41,7 +48,7 @@ export function App() {
 
       <aside className="sidebar" aria-label="Main">
         <div className="brand"><span className="brand-mark" aria-hidden="true"><Icon name="plane" size={20} /></span><span><strong>{db.settings.appName}</strong>{!db.settings.tailNumber.toUpperCase().includes(db.settings.appName.toUpperCase()) && <span className="brand-tail">{db.settings.tailNumber}</span>}</span></div>
-        <nav>{NAV.map((n) => <button key={n.id} className={tab === n.id ? 'on' : ''} aria-current={tab === n.id ? 'page' : undefined} onClick={() => setTab(n.id)}><Icon name={n.icon} /><span>{n.label}</span></button>)}</nav>
+        <nav>{NAV.map((n) => <button key={n.id} className={navOn(n.id) ? 'on' : ''} aria-current={navOn(n.id) ? 'page' : undefined} onClick={() => setTab(n.id)}><Icon name={n.icon} /><span>{n.label}</span></button>)}</nav>
         <p className="side-foot fine">Signed in as <strong>{me.name}</strong><br />{me.role === 'admin' ? 'Admin + pilot' : 'Pilot'}</p>
       </aside>
 
@@ -63,7 +70,7 @@ export function App() {
       </main>
 
       <nav className="bottom-nav" aria-label="Main">
-        {NAV.map((n) => <button key={n.id} className={tab === n.id ? 'on' : ''} aria-current={tab === n.id ? 'page' : undefined} onClick={() => setTab(n.id)}><Icon name={n.icon} /><span>{n.label}</span></button>)}
+        {NAV.map((n) => <button key={n.id} className={navOn(n.id) ? 'on' : ''} aria-current={navOn(n.id) ? 'page' : undefined} onClick={() => setTab(n.id)}><Icon name={n.icon} /><span>{n.label}</span></button>)}
       </nav>
 
       {modal?.kind === 'booking' && <BookingForm booking={modal.booking} prefill={modal.prefill} key={'bf' + (modal.booking?.id ?? '') + (modal.prefill?.startUtc ?? '')} />}

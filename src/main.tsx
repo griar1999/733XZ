@@ -1,6 +1,7 @@
 // Entry for the demo (Claude preview): fictional members and data on this device only.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { applyTheme } from './ui/theme';
 import { MockApi, type KeyValueStorage } from './services/mockApi';
 import { AppProvider } from './ui/context';
 import { App } from './ui/App';
@@ -15,4 +16,5 @@ function browserStorage(): KeyValueStorage | null {
 }
 
 const api = new MockApi({ storage: browserStorage(), latencyMs: 220 });
+applyTheme();
 createRoot(document.getElementById('root')!).render(<React.StrictMode><AppProvider api={api}><App /></AppProvider></React.StrictMode>);

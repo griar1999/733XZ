@@ -412,3 +412,9 @@ export function comPresets(stage: Stage | null, from: KbAirport, to: KbAirport):
     ? { c1a: stage === 'landed' ? (to.ground ?? '') : (to.tower ?? ''), l1a: stage === 'landed' ? `${to.icao} Ground` : `${to.icao} Tower`, c1s: stage === 'landed' ? '' : (to.ground ?? ''), l1s: stage === 'landed' ? '' : `${to.icao} Ground`, c2a: to.wx.mhz, l2a: `${to.icao} ${to.wx.label}`, c2s: '121.500', l2s: 'Guard' }
     : { c1a: stage === 'arrival' ? (ap(to) || to.ctaf || '') : (to.ctaf ?? ''), l1a: stage === 'arrival' && ap(to) ? apName(to) : `${to.icao} CTAF`, c1s: stage === 'arrival' ? (to.ctaf ?? '') : '', l1s: stage === 'arrival' ? `${to.icao} CTAF` : '', c2a: to.wx.mhz, l2a: `${to.icao} ${to.wx.label}`, c2s: '121.500', l2s: 'Guard' };
 }
+
+/** Carb heat reminder: arriving or in the pattern, 2,500 ft above the destination field or lower. */
+export function carbHeatDue(stage: Stage | null, altFt: number | null, fieldElev: number): boolean {
+  if (altFt === null || (stage !== 'arrival' && stage !== 'pattern')) return false;
+  return altFt - fieldElev <= 2500;
+}

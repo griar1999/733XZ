@@ -4,9 +4,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from './context';
 import { Button, Icon } from './components';
 import { useStored } from './kbStore';
+import { isDark, setThemePref } from './theme';
 import { AircraftNumbers, DataAgeBanner, DivertBar, EngineFlow, DensityAltitudeTool, TodTool, Squawk, BackupCard, speak, canSpeak } from './kneeboardTools';
 import {
-  AIRPORTS, ATIS_LETTERS, bearing, blankCustom, buildLegCalls, cardinal, comPresets, distanceNm, legStage, legTriggers, msToKt, mToFt, nextTrigger,
+  AIRPORTS, ATIS_LETTERS, bearing, blankCustom, buildLegCalls, carbHeatDue, cardinal, comPresets, distanceNm, legStage, legTriggers, msToKt, mToFt, nextTrigger,
   TAB_LABEL, type KbAirport, type KbFreq, type KbRunway, type LegCall, type Stage, type Tab,
 } from '../domain/kneeboard';
 
@@ -103,6 +104,9 @@ export function Kneeboard() {
   const [prompt, setPrompt] = useState<{ call: LegCall; where: string } | null>(null);
   const [flip, setFlip] = useState(0);
   const [showCustom, setShowCustom] = useState(false);
+  const [view, setView] = useStored<'calls' | 'airports' | 'tools'>('view', 'calls');
+  const [dark, setDark] = useState(isDark());
+  useEffect(() => { const f = () => setDark(isDark()); window.addEventListener('theme-change', f); return () => window.removeEventListener('theme-change', f); }, []);
 
   const resolve = (id: string): KbAirport => id === 'CUSTOM'
     ? { ...custom, icao: custom.icao || 'CUSTOM', spoken: custom.spoken || custom.name || custom.icao || 'Custom', custom: true }
@@ -157,6 +161,16 @@ export function Kneeboard() {
     if (document.visibilityState !== 'visible') void systemNotice(`${call.title} · ${where}`, call.text);
   }, [nFrom?.nm, nTo?.nm]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Carb heat: once per leg, when arriving at 2,500 ft above the field or lower. Stays up until acknowledged.
+  const carbDue = carbHeatDue(stage, fix?.altFt ?? null, to.elev);
+  const carbShow = carbDue && !fired.includes('carb-ack');
+  useEffect(() => {
+    if (!carbShow || fired.includes('carb')) return;
+    setFired([...fired, 'carb']);
+    chime();
+    if (document.visibilityState !== 'visible') void systemNotice('CARB HEAT — pull', `${to.icao}: below 2,500′ above the field. Carb heat ON for the descent.`);
+  }, [carbShow]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const copy = async (text: string, what = 'Copied') => { try { await navigator.clipboard.writeText(text); toast(what); } catch { toast('Could not copy on this device', 'error'); } };
   const tune = (mhz: string, radio: 1 | 2, label = '') => {
     if (!mhz) return;
@@ -173,6 +187,7 @@ export function Kneeboard() {
   };
 
   const shown = tab === 'all' ? calls : calls.filter((c) => c.tab === tab);
+  const nextCall = prompt?.call ?? calls.find((c) => isActive(c, stage)) ?? null;
   const activeTab = stage ? STAGE_TAB[stage] : null;
   const focusDist = stage === 'depart' ? nFrom : nTo;
   const focusApt = stage === 'depart' ? from : to;
@@ -206,8 +221,22 @@ export function Kneeboard() {
         <div className="kb-gps-btns">
           <Button size="md" variant={gpsOn ? 'primary' : 'secondary'} onClick={() => setGpsOn(!gpsOn)}>{gpsOn ? 'GPS on' : 'Start GPS'}</Button>
           <Button size="md" variant={keepAwake ? 'primary' : 'secondary'} aria-pressed={keepAwake} onClick={() => setKeepAwake(!keepAwake)}>{keepAwake ? 'Screen stays on' : 'Screen can sleep'}</Button>
-          <Button size="md" variant="ghost" onClick={resetAll}>Reset</Button>
+          <button className="kb-iconbtn" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={dark} onClick={() => setThemePref(dark ? 'light' : 'dark')}>{dark ? '☀︎' : '☾'}</button>
         </div>
+      </div>
+
+      {carbShow && (
+        <div className="kb-carb" role="alert">
+          <span className="kb-carb-icon" aria-hidden="true">⚠</span>
+          <div className="kb-carb-txt"><strong>CARB HEAT — PULL</strong><span>Below 2,500′ above {to.icao}. On for the descent and before reducing power.</span></div>
+          <button onClick={() => setFired([...fired, 'carb', 'carb-ack'])}>Done</button>
+        </div>
+      )}
+
+      <div className="kb-views" role="tablist" aria-label="Kneeboard view">
+        {([['calls', 'Calls'], ['airports', 'Airports'], ['tools', 'Tools']] as const).map(([v, l]) => (
+          <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{l}</button>
+        ))}
       </div>
 
       {prompt && (
@@ -229,8 +258,36 @@ export function Kneeboard() {
       )}
 
       <DataAgeBanner />
+      {view === 'calls' && (<>
+      {nextCall && (
+        <section className="kb-hero" aria-label="Next call">
+          <div className="kb-hero-top"><span className="kb-hero-leg mono">{from.icao} → {to.icao}</span><span className="kb-now">{prompt ? 'Call now' : 'Next'}</span><span className="kb-hero-title">{nextCall.title}</span></div>
+          <p className="kb-hero-to">{nextCall.to}{nextCall.freq ? <> · <span className="mono kb-hero-freq">{nextCall.freq}</span></> : null}</p>
+          <p className="kb-script kb-hero-script">{nextCall.text}</p>
+          <div className="btn-row">
+            {nextCall.freq && <Button variant="primary" onClick={() => { setCom({ ...com, c1a: nextCall.freq!, l1a: nextCall.to, c1s: com.c1a, l1s: com.l1a }); toast(`COM1 → ${nextCall.freq}`); }}>Tune COM1</Button>}
+            {canSpeak() && <Button icon="speaker" onClick={() => speak(nextCall.text)}>Hear it</Button>}
+            <Button variant="ghost" onClick={() => copy(nextCall.text, 'Call copied')}>Copy</Button>
+          </div>
+        </section>
+      )}
       <DivertBar fix={fix} custom={custom.lat !== null ? resolve('CUSTOM') : null} callsign={callsign} onSelect={(icao) => setToId(icao)} />
 
+      {/* calls */}
+      <div className="kb-tabs" role="tablist" aria-label="Phase">
+        <button role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>All phases</button>
+        {(Object.keys(TAB_LABEL) as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={`${tab === t ? 'on' : ''} ${activeTab === t ? 'live' : ''}`} onClick={() => setTab(t)}>{TAB_LABEL[t]}</button>)}
+      </div>
+      <div className="kb-calls">
+        {shown.map((c) => {
+          const active = isActive(c, stage, prompt?.call.id);
+          return <CallCard key={c.id} c={c} active={active} open={open[c.id] ?? active} onToggle={() => setOpen({ ...open, [c.id]: !(open[c.id] ?? active) })}
+            onCopy={() => copy(c.text, 'Call copied')} onTune={() => c.freq && tune(c.freq, 1, c.to)} />;
+        })}
+      </div>
+
+      </>)}
+      {view === 'airports' && (<>
       {/* leg */}
       <section className="kb-card">
         <h3>Flight leg</h3>
@@ -263,26 +320,27 @@ export function Kneeboard() {
         onRwy={(id) => setRwys({ ...rwys, [to.icao]: id })} onFlip={() => setFlips({ ...flips, [`${to.icao}:${rTo.id}`]: rTo.pattern === 'L' ? 'R' : 'L' })}
         onAtis={(l) => setAtis({ ...atis, [to.icao]: l ?? '' })} onTune={tune} onCopy={copy} />
 
-      {/* calls */}
-      <div className="kb-tabs" role="tablist" aria-label="Phase">
-        <button role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>All phases</button>
-        {(Object.keys(TAB_LABEL) as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={`${tab === t ? 'on' : ''} ${activeTab === t ? 'live' : ''}`} onClick={() => setTab(t)}>{TAB_LABEL[t]}</button>)}
-      </div>
-      <div className="kb-calls">
-        {shown.map((c) => {
-          const active = isActive(c, stage, prompt?.call.id);
-          return <CallCard key={c.id} c={c} active={active} open={open[c.id] ?? active} onToggle={() => setOpen({ ...open, [c.id]: !(open[c.id] ?? active) })}
-            onCopy={() => copy(c.text, 'Call copied')} onTune={() => c.freq && tune(c.freq, 1, c.to)} />;
-        })}
-      </div>
-
+      </>)}
+      {view === 'tools' && (<>
+      <div className="kb-card kb-row"><span className="fine" style={{ flex: 1 }}>Start the leg over: clears call prompts and ATIS letters, reloads COM presets.</span><Button onClick={resetAll}>Reset leg</Button></div>
       <AircraftNumbers />
       <EngineFlow />
       <TodTool apt={to} fix={fix} nm={nTo?.nm ?? null} />
       <DensityAltitudeTool apt={from} />
       <BackupCard />
 
+      </>)}
       <p className="fine kb-disclaimer">Reference only — not for navigation. Frequencies and runway data are from the FAA Chart Supplement effective Nov 26, 2026 and change every 56 days. Confirm with current charts and ATIS/AWOS. GPS altitude is not pressure altitude.</p>
+    </div>
+  );
+}
+
+/** The Kneeboard as its own tab (admins). */
+export function KneeboardScreen() {
+  return (
+    <div className="screen kb-screen">
+      <h1 className="sr-only">Kneeboard</h1>
+      <Kneeboard />
     </div>
   );
 }

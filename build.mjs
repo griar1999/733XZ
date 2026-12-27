@@ -44,10 +44,11 @@ ${fonts}
 <title>733XZ</title>
 <meta name="theme-color" content="#FFFFFF">
 <meta name="robots" content="noindex, nofollow">
+<script>try{var t=localStorage.getItem('planeshare.theme');if(t==='dark'||t==='light'){document.documentElement.dataset.theme=t}var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.querySelector('meta[name=theme-color]').setAttribute('content','#141416')}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="733XZ">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">

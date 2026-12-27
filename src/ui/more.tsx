@@ -16,14 +16,14 @@ import { AccessScreen, AccountCard } from './live';
 import { InstallCard } from './appShell';
 import { ClearDataCard, RemoveMemberButton, StatementsScreen } from './statements';
 import { InspectionsScreen, useInspectionViews } from './inspections';
-import { Kneeboard } from './kneeboard';
+import { getThemePref, setThemePref, type ThemePref } from './theme';
 
 export function MoreScreen() {
-  const { more, setMore, me, live } = useApp();
+  const { more, setMore, setTab, me, live } = useApp();
   const iv = useInspectionViews();
   const nOver = iv.filter((v) => v.due.status === 'overdue').length, nSoon = iv.filter((v) => v.due.status === 'soon').length;
   const inspSub = nOver ? `${nOver} overdue${nSoon ? `, ${nSoon} due soon` : ''}` : nSoon ? `${nSoon} due soon` : 'Last done and next due';
-  if (more === 'kneeboard') return <Sub title="Kneeboard"><Kneeboard /></Sub>;
+  if (more === 'appearance') return <Sub title="Appearance"><Appearance /></Sub>;
   if (more === 'aircraft') return <Sub title="Aircraft status"><AircraftStatus /></Sub>;
   if (more === 'inspections') return <Sub title="Inspections"><InspectionsScreen /></Sub>;
   if (more === 'statements') return <Sub title="Monthly statements"><StatementsScreen /></Sub>;
@@ -34,13 +34,14 @@ export function MoreScreen() {
   if (!__LIVE__ && more === 'demo') return <Sub title="Demo tools">{demoPages.DemoTools && <demoPages.DemoTools />}</Sub>;
   if (!__LIVE__ && more === 'plan') return <Sub title="Production plan">{demoPages.Plan && <demoPages.Plan />}</Sub>;
   const items: { id: MorePage; icon: string; label: string; sub: string }[] = [
-    { id: 'kneeboard', icon: 'plane', label: 'Kneeboard', sub: 'Live GPS, frequencies and radio calls' },
+    ...(me.role === 'admin' ? [{ id: 'log' as MorePage, icon: 'log', label: 'Flight log', sub: 'Every flight, hours and usage by pilot' }] : []),
     { id: 'inspections', icon: 'check', label: 'Inspections', sub: inspSub },
     { id: 'aircraft', icon: 'wrench', label: 'Aircraft status', sub: 'Restrictions, issues, maintenance' },
     { id: 'statements', icon: 'receipt', label: 'Monthly statements', sub: me.role === 'admin' ? 'Hours, rental and fuel by pilot' : 'Your hours, rental and fuel' },
     { id: 'activity', icon: 'history', label: 'Activity history', sub: 'Who changed what, and when' },
     { id: 'settings', icon: 'settings', label: me.role === 'admin' ? 'Admin settings' : 'Aircraft settings', sub: me.role === 'admin' ? 'Aircraft, members, time zone, rates' : 'View aircraft and group rules' },
     ...(live && me.role === 'admin' ? [{ id: 'access' as MorePage, icon: 'user', label: 'Members and sign-in', sub: 'Add members, phone numbers, codes' }] : []),
+    { id: 'appearance', icon: 'settings', label: 'Appearance', sub: 'Light, dark, or match this phone' },
     { id: 'install', icon: 'phone', label: 'Add to Home Screen', sub: 'Install on iPhone or Android' },
     ...(__LIVE__ ? [] : [
       { id: 'demo' as MorePage, icon: 'flask', label: 'Demo tools', sub: 'Switch accounts, race test, offline, reset' },
@@ -52,13 +53,28 @@ export function MoreScreen() {
       <div className="screen-head"><h1>More</h1></div>
       <nav className="menu" aria-label="More">
         {items.map((i) => (
-          <button key={i.id} className="menu-item" onClick={() => setMore(i.id)}>
+          <button key={i.id} className="menu-item" onClick={() => (i.id === ('log' as MorePage) ? setTab('log') : setMore(i.id))}>
             <Icon name={i.icon} /><span><strong>{i.label}</strong><span className="fine">{i.sub}</span></span><Icon name="chevron" size={18} />
           </button>
         ))}
       </nav>
       {live && <AccountCard />}
     </div>
+  );
+}
+
+export function Appearance() {
+  const [p, setP] = useState<ThemePref>(getThemePref());
+  const pick = (v: ThemePref) => { setThemePref(v); setP(v); };
+  return (
+    <section className="section">
+      <div className="theme-pick" role="radiogroup" aria-label="Appearance">
+        {([['auto', 'Automatic', 'Matches this phone'], ['light', 'Light', 'Bright sun'], ['dark', 'Dark', 'Night, low glare']] as const).map(([v, l, d]) => (
+          <button key={v} role="radio" aria-checked={p === v} className={p === v ? 'on' : ''} onClick={() => pick(v)}><span>{l}</span><span className="fine">{d}</span></button>
+        ))}
+      </div>
+      <p className="fine">Saved on this device only.</p>
+    </section>
   );
 }
 

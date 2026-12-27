@@ -435,3 +435,13 @@ describe('Kneeboard en route presets', () => {
     expect(comPresets('enroute', bfl, fch)).toMatchObject({ c1a: '118.800', c1s: '119.600' });
   });
 });
+import { carbHeatDue } from '../src/domain/kneeboard';
+describe('Carb heat reminder', () => {
+  it('arriving within 2,500 ft of the field', () => {
+    expect(carbHeatDue('arrival', 6400, 4001)).toBe(true);   // KTSP, 2,399 AGL
+    expect(carbHeatDue('arrival', 6600, 4001)).toBe(false);  // 2,599 AGL
+    expect(carbHeatDue('pattern', 1500, 510)).toBe(true);
+    expect(carbHeatDue('enroute', 2000, 510)).toBe(false);
+    expect(carbHeatDue('arrival', null, 510)).toBe(false);
+  });
+});

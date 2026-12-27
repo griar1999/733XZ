@@ -5,8 +5,8 @@ import type { HttpApi, Me } from '../services/httpApi';
 import { reloadIfNewVersion } from '../services/buildMode';
 import { scrollToTop } from './scroll';
 
-export type Tab = 'home' | 'calendar' | 'bookings' | 'log' | 'more';
-export type MorePage = 'menu' | 'kneeboard' | 'inspections' | 'aircraft' | 'activity' | 'statements' | 'settings' | 'access' | 'install' | 'demo' | 'plan';
+export type Tab = 'home' | 'calendar' | 'bookings' | 'log' | 'kneeboard' | 'more';
+export type MorePage = 'menu' | 'appearance' | 'log' | 'inspections' | 'aircraft' | 'activity' | 'statements' | 'settings' | 'access' | 'install' | 'demo' | 'plan';
 
 export type ModalState =
   | { kind: 'booking'; booking?: Booking; prefill?: { startUtc: string; endUtc: string } }
@@ -62,7 +62,7 @@ export function AppProvider({ api, liveMe, onSignOut, children }: { api: PlaneSh
   const db = useSyncExternalStore((fn) => api.subscribe(fn), () => api.snapshot());
   const offline = useSyncExternalStore((fn) => api.subscribe(fn), () => api.isOffline());
   const [meId, setMeId] = useState(() => safeGet('planeshare.me') ?? 'm1');
-  const TABS: Tab[] = ['home', 'calendar', 'bookings', 'log', 'more'];
+  const TABS: Tab[] = ['home', 'calendar', 'bookings', 'log', 'kneeboard', 'more'];
   const hashTab = () => { const h = (typeof location !== 'undefined' ? location.hash.replace('#', '') : '') as Tab; return TABS.includes(h) ? h : null; };
   const [tab, setTabState] = useState<Tab>(() => hashTab() ?? ((safeGet('planeshare.tab') as Tab) || 'home'));
   // a tapped notification opens /#calendar, /#log, etc.

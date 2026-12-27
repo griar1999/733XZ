@@ -123,7 +123,6 @@ export function Home() {
           <Button variant={myOut ? 'secondary' : 'primary'} size="lg" icon="plus" onClick={() => openModal({ kind: 'booking' })}>Book</Button>
           <Button size="lg" icon="alert" onClick={() => openModal({ kind: 'issue' })}>Report issue</Button>
         </div>
-        <Button size="lg" icon="plane" onClick={() => { setTab('more'); setMore('kneeboard'); }}>Kneeboard</Button>
       </div>
 
       {recordsNeeded.length > 0 && (
