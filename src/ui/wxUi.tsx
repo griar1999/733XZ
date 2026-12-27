@@ -66,12 +66,6 @@ export function WxBlock({ entry, loading, err, onRefresh, aside }: { entry: WxEn
         <>
           <div className="kb-wx-sumrow kb-wx-sum">{metarSummary(m).split(' · ').map((t, i, a) => <span key={i}>{t}{i < a.length - 1 ? ' ·' : ''}</span>)}{aside && <span className="kb-wx-atis">{aside}</span>}</div>
           {raw && <p className="kb-wx-raw mono">{m.raw}</p>}
-          {entry!.taf.length > 0 && (
-            <details className="kb-taf">
-              <summary>TAF</summary>
-              {entry!.taf.map((l, i) => <p key={i} className="mono">{l}</p>)}
-            </details>
-          )}
           <button className="link small" onClick={() => setRaw(!raw)}>{raw ? 'Hide raw' : 'Show raw METAR'}</button>
         </>
       ) : <p className="fine">{loading ? 'Getting weather…' : err || 'No METAR from this field right now — listen to the AWOS/ATIS.'}</p>}

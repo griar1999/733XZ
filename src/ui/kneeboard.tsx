@@ -5,6 +5,7 @@ import { useApp } from './context';
 import { Button, Icon } from './components';
 import { useStored } from './kbStore';
 import { isDark, setThemePref } from './theme';
+import { WeatherView } from './wxTab';
 import { useWx, WxBlock, metarSummary, type WxEntry } from './wxUi';
 import { bestRunway, windComponents } from '../domain/wx';
 import { AircraftNumbers, DataAgeBanner, DivertBar, EngineFlow, DensityAltitudeTool, TodTool, Squawk, BackupCard, speak, canSpeak } from './kneeboardTools';
@@ -107,7 +108,7 @@ export function Kneeboard() {
   const [prompt, setPrompt] = useState<{ call: LegCall; where: string } | null>(null);
   const [flip, setFlip] = useState(0);
   const [showCustom, setShowCustom] = useState(false);
-  const [view, setView] = useStored<'calls' | 'airports' | 'tools'>('view', 'calls');
+  const [view, setView] = useStored<'calls' | 'airports' | 'weather' | 'tools'>('view', 'calls');
   const [aptTab, setAptTab] = useStored<'dep' | 'arr'>('aptTab', 'dep');
   const [legOpen, setLegOpen] = useStored<boolean>('legOpen', true);
   const [dark, setDark] = useState(isDark());
@@ -249,7 +250,7 @@ export function Kneeboard() {
       )}
 
       <div className="kb-views" role="tablist" aria-label="Kneeboard view">
-        {([['calls', 'Calls'], ['airports', 'Airports'], ['tools', 'Tools']] as const).map(([v, l]) => (
+        {([['calls', 'Calls'], ['airports', 'Airports'], ['weather', 'Weather'], ['tools', 'Tools']] as const).map(([v, l]) => (
           <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{l}</button>
         ))}
       </div>
@@ -343,6 +344,10 @@ export function Kneeboard() {
 
       </>)}
       </>)}
+      {view === 'weather' && (
+        <WeatherView from={from} to={to} data={wx.data} loading={wx.loading} err={wx.err} onRefresh={wx.refresh}
+          rwyId={(icao) => (icao === from.icao ? rFrom.id : rTo.id)} onRwy={(icao, id) => setRwys({ ...rwys, [icao]: id })} />
+      )}
       {view === 'tools' && (<>
       <div className="kb-card kb-row"><span className="fine" style={{ flex: 1 }}>Start the leg over: clears call prompts and ATIS letters, reloads COM presets.</span><Button onClick={resetAll}>Reset leg</Button></div>
       <AircraftNumbers />

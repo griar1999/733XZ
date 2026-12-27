@@ -801,3 +801,58 @@ html, body { overscroll-behavior-y: none; }
 .kb-wx-sumrow.kb-wx-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; }
 .kb-wx-atis { margin-left: auto; }
 @media (max-width: 480px) { .kb-wx-atis .kb-atis-sel { min-height: 36px; max-width: 128px; padding: 0 8px; font-size: .9rem; } }
+
+/* ---------- weather tab ---------- */
+.kb-views { grid-template-columns: repeat(4, 1fr) !important; }
+.wx-view { display: grid; gap: 12px; }
+.wx-head { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--muted); }
+.wx-head .link { margin-left: auto; }
+.wx-age { background: #1B7A4B; color: #fff; padding: 2px 10px; border-radius: 8px; font-size: .85rem; }
+.wx-age.old { background: #B3261E; }
+.wx-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.wx-tile { border-radius: 14px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); text-align: center; }
+.wx-tile-big { padding: 12px 6px; font-size: 1.6rem; font-weight: 800; line-height: 1.1; background: var(--surface); }
+.wx-tile-big small { font-size: .9rem; font-weight: 600; color: inherit; opacity: .85; }
+.wx-tile-small { padding: 8px 6px; font-size: .9rem; color: var(--muted); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.wx-tile.cat-VFR, .wx-tile.good, .wx-tile.cat-MVFR, .wx-tile.cat-IFR, .wx-tile.cat-LIFR, .wx-tile.warn { background: var(--surface-2); }
+.wx-tile.cat-VFR .wx-tile-big, .wx-tile.good .wx-tile-big { background: #1B7A4B; color: #fff; }
+.wx-tile.cat-MVFR .wx-tile-big { background: #2563C9; color: #fff; }
+.wx-tile.cat-IFR .wx-tile-big { background: #B3261E; color: #fff; }
+.wx-tile.cat-LIFR .wx-tile-big { background: #9333B5; color: #fff; }
+.wx-tile.warn .wx-tile-big { background: #B7791F; color: #fff; }
+.wx-dials { display: grid; grid-template-columns: 3fr 2fr; gap: 10px; align-items: center; }
+.wx-rose, .wx-speed { width: 100%; height: auto; display: block; }
+.wx-ring, .wx-arc { fill: none; stroke: var(--line); stroke-width: 2; }
+.wx-arc { stroke-width: 6; stroke-linecap: round; }
+.wx-tick { stroke: var(--muted); stroke-width: 1.2; opacity: .6; }
+.wx-lbl { fill: var(--muted); font-size: 13px; font-weight: 600; font-family: var(--f-body); }
+.wx-lbl.card { fill: var(--fg); font-size: 16px; font-weight: 800; }
+.wx-lbl.small { font-size: 11px; }
+.wx-rwy { fill: #2a2a2e; stroke: var(--line); }
+:root:not([data-theme="dark"]) .wx-rwy { fill: #3a3a3e; }
+.wx-cl { stroke: #eee; stroke-width: 1.5; stroke-dasharray: 7 6; }
+.wx-thr { fill: #eee; }
+.wx-rwyid { fill: var(--fg); font-size: 11px; font-weight: 800; font-family: var(--f-mono); }
+.wx-arrow { stroke: var(--accent); stroke-width: 5; }
+.wx-arrow-head { fill: var(--accent); }
+.wx-needle { stroke: var(--fg); stroke-width: 4; stroke-linecap: round; }
+.wx-needle.gust { stroke: var(--accent); stroke-width: 2; opacity: .8; }
+.wx-hub { fill: var(--fg); }
+.wx-spd { fill: var(--fg); font-size: 20px; font-weight: 800; font-family: var(--f-mono); }
+.wx-rwys { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.wx-rwybtn { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); cursor: pointer; }
+.wx-rwybtn strong { font-size: 1.2rem; }
+.wx-rwybtn .mono { font-size: .9rem; color: var(--muted); }
+.wx-rwybtn.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.wx-star { color: var(--accent); }
+.wx-rwybtn b { font-size: inherit; font-weight: 800; } .wx-rwybtn b.wx-h { color: var(--ok); } .wx-rwybtn b.wx-t { color: #E5484D; }
+.wx-rwytag { fill: var(--surface-2); stroke: var(--accent); stroke-width: 1; }
+.wx-taf { background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.wx-taf h4 { margin: 0 0 6px; font-size: .85rem; letter-spacing: .08em; color: var(--muted); }
+.wx-taf p { margin: 0 0 4px; font-size: .9rem; }
+@media (max-width: 480px) {
+  .wx-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .wx-tile-big { font-size: 1.15rem; padding: 10px 4px; }
+  .wx-tile-small { font-size: .72rem; padding: 6px 4px; }
+  .kb-views button { font-size: .9rem; }
+}
