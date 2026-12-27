@@ -416,11 +416,13 @@ describe('Kneeboard legs', () => {
   it('stages and one-at-a-time prompts', () => {
     expect([legStage(1, 30, 0), legStage(15, 25, 110), legStage(25, 14, 110), legStage(30, 3, 90), legStage(31, 0.2, 10)]).toEqual(['depart', 'enroute', 'arrival', 'pattern', 'landed']);
     const trs = legTriggers(bfl);
+    expect(nextTrigger(trs, [], 0.2, 30, 0).show!.callId).toBe('taxi');
+    expect(nextTrigger(trs, [], 0.2, 30, null).show).toBeNull();
     let r = nextTrigger(trs, [], 3, 28, 100); expect(r.show!.id).toBe('leave');
     r = nextTrigger(trs, r.done, 4, 27, 100); expect(r.show).toBeNull();
     r = nextTrigger(trs, r.done, 7, 24, 110); expect(r.show!.id).toBe('ff');
     // GPS started 8 NM from destination: only the inbound call shows, earlier ones skipped
-    r = nextTrigger(trs, [], 25, 8, 110); expect(r.show!.callId).toBe('inbound'); expect(r.done).toEqual(['leave', 'ff', 'awx', 'inbound']);
+    r = nextTrigger(trs, [], 25, 8, 110); expect(r.show!.callId).toBe('inbound'); expect(r.done).toEqual(['taxi', 'leave', 'ff', 'awx', 'inbound']);
   });
   it('COM presets follow the leg', () => {
     expect(comPresets('depart', bfl, tsp)).toMatchObject({ c1a: '121.700', c1s: '118.100', c2a: '118.600', c2s: '121.500' });

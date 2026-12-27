@@ -169,7 +169,7 @@ export function Kneeboard() {
     setTab('all'); setOpen((o) => ({ ...o, [call.id]: true }));
     chime();
     if (document.visibilityState !== 'visible') void systemNotice(`${call.title} · ${where}`, call.text);
-  }, [nFrom?.nm, nTo?.nm]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [nFrom?.nm, nTo?.nm, fix?.gsKt != null && fix.gsKt < 25, popups]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Carb heat: once per leg, when arriving at 2,500 ft above the field or lower. Stays up until acknowledged.
   const carbDue = carbHeatDue(stage, fix?.altFt ?? null, to.elev);
@@ -279,6 +279,7 @@ export function Kneeboard() {
           <div className="btn-row">
             {prompt.call.freq && <Button variant="primary" onClick={() => { setCom({ ...com, c1a: prompt.call.freq!, l1a: prompt.call.to, c1s: com.c1a, l1s: com.l1a }); toast(`COM1 → ${prompt.call.freq}`); }}>Tune COM1</Button>}
             {canSpeak() && <Button icon="speaker" onClick={() => speak(prompt.call.text)}>Hear it</Button>}
+            <Button onClick={() => { void navigator.clipboard?.writeText(prompt.call.text).then(() => toast('Copied'), () => toast('Could not copy', 'error')); }}>Copy</Button>
             <Button variant="ghost" onClick={() => setPrompt(null)}>Done</Button>
           </div>
         </div>

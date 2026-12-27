@@ -458,6 +458,7 @@ export function legStage(dFrom: number | null, dTo: number | null, gsKt: number 
 export interface Trigger { id: string; callId: string; side: 'from' | 'to'; when: (dFrom: number, dTo: number, gs: number | null) => boolean }
 export function legTriggers(from: KbAirport): Trigger[] {
   return [
+    { id: 'taxi', callId: 'taxi', side: 'from', when: (f, _t, gs) => f <= 0.6 && gs !== null && gs < 25 },
     { id: 'leave', callId: from.towered ? 'handoff' : 'leave', side: 'from', when: (f) => f >= 2.5 },
     { id: 'ff', callId: 'dff1', side: 'from', when: (f, t) => f >= 6 && t > 20 },
     { id: 'awx', callId: 'awx', side: 'to', when: (_f, t) => t <= 20 },
