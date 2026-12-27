@@ -3,21 +3,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from './context';
 import { Button, Icon } from './components';
+import { useStored } from './kbStore';
+import { DataAgeBanner, DivertBar, EngineFlow, DensityAltitudeTool, TodTool, Squawk, BackupCard, speak, canSpeak } from './kneeboardTools';
 import {
-  AIRPORTS, ATIS_LETTERS, bearing, blankCustom, buildCalls, cardinal, destination, distanceNm, msToKt, mToFt,
+  AIRPORTS, ATIS_LETTERS, bearing, blankCustom, buildCalls, cardinal, distanceNm, msToKt, mToFt,
   PHASE_LABEL, phaseFor, type Call, type KbAirport, type KbFreq, type Phase,
 } from '../domain/kneeboard';
 
-// ---------- small storage helpers (per device) ----------
-const K = 'planeshare.kb.';
-function load<T>(key: string, fallback: T): T { try { const v = localStorage.getItem(K + key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; } }
-function save(key: string, v: unknown) { try { localStorage.setItem(K + key, JSON.stringify(v)); } catch { /* private mode */ } }
-function useStored<T>(key: string, fallback: T): [T, (v: T) => void] {
-  const [v, setV] = useState<T>(() => load(key, fallback));
-  return [v, useCallback((n: T) => { setV(n); save(key, n); }, [key])];
-}
-
-interface Fix { lat: number; lon: number; altFt: number | null; gsKt: number | null; trackTrue: number | null; accM: number | null; t: number }
+export interface Fix { lat: number; lon: number; altFt: number | null; gsKt: number | null; trackTrue: number | null; accM: number | null; t: number }
 
 // ---------- GPS ----------
 function useGps(on: boolean) {
@@ -37,6 +30,7 @@ function useGps(on: boolean) {
         const dt = (p.timestamp - pv.t) / 3600e3;
         const d = distanceNm(pv.lat, pv.lon, c.latitude, c.longitude);
         if (dt > 0 && d > 0.005) { gs = gs ?? d / dt; trk = trk ?? bearing(pv.lat, pv.lon, c.latitude, c.longitude); }
+        if (gs !== null && gs > 300) { gs = null; trk = c.heading !== null && Number.isFinite(c.heading) ? c.heading : null; } // a jumpy fix, not real speed
       }
       const f: Fix = { lat: c.latitude, lon: c.longitude, altFt: c.altitude !== null ? mToFt(c.altitude) : null, gsKt: gs, trackTrue: trk, accM: c.accuracy ?? null, t: p.timestamp };
       prev.current = f; setFix(f);
@@ -45,27 +39,6 @@ function useGps(on: boolean) {
     return () => navigator.geolocation.clearWatch(id);
   }, [on]);
   return { fix, err };
-}
-
-// ---------- demo sim: 18 NM NW inbound at 112 kt down to 0.5 NM ----------
-function useSim(on: boolean, apt: KbAirport, speedX: number) {
-  const [fix, setFix] = useState<Fix | null>(null);
-  const nmRef = useRef(18);
-  useEffect(() => { nmRef.current = 18; }, [on, apt.icao]);
-  useEffect(() => {
-    if (!on || apt.lat === null || apt.lon === null) { setFix(null); return; }
-    const step = () => {
-      const nm = nmRef.current;
-      const p = destination(apt.lat!, apt.lon!, 315, nm);
-      const alt = nm > 1.2 ? apt.tpa + Math.min(1, (nm - 1.2) / 16.8) * 2500 : apt.tpa - (1.2 - nm) / 0.7 * (apt.tpa - apt.elev) * 0.6;
-      setFix({ lat: p.lat, lon: p.lon, altFt: alt, gsKt: 112, trackTrue: 135, accM: 5, t: Date.now() });
-      nmRef.current = Math.max(0.5, nm - (112 / 3600) * speedX);
-    };
-    step();
-    const id = setInterval(step, 1000);
-    return () => clearInterval(id);
-  }, [on, apt, speedX]);
-  return fix;
 }
 
 // Keep the screen on while tracking (iPad/iPhone Safari 16.4+).
@@ -97,18 +70,17 @@ export function Kneeboard() {
   const [com, setCom] = useStored<Com>('com', blankCom);
   const [dest, setDest] = useStored<string>('ffDest', '');
   const [gpsOn, setGpsOn] = useStored<boolean>('gps', false);
-  const [simOn, setSimOn] = useState(false);
-  const [simX, setSimX] = useState(1);
+  const [keepAwake, setKeepAwake] = useStored<boolean>('awake', true);
+  const [flip, setFlip] = useState(0);
   const [showDepart, setShowDepart] = useState(false);
 
   const apt: KbAirport = aptId === 'CUSTOM' ? { ...custom, spoken: custom.spoken || custom.name || custom.icao || 'Custom', custom: true } : (AIRPORTS.find((a) => a.icao === aptId) ?? AIRPORTS[0]);
   const rwBase = apt.runways.find((r) => r.id === rwys[apt.icao || 'CUSTOM']) ?? apt.runways[0];
   const runway = { ...rwBase, pattern: flips[`${apt.icao}:${rwBase.id}`] ?? rwBase.pattern };
 
-  const gps = useGps(gpsOn && !simOn);
-  const sim = useSim(simOn, apt, simX);
-  const fix = simOn ? sim : gps.fix;
-  useWakeLock(gpsOn || simOn);
+  const gps = useGps(gpsOn);
+  const fix = gps.fix;
+  useWakeLock(keepAwake);
 
   const nav = useMemo(() => {
     if (!fix || apt.lat === null || apt.lon === null) return null;
@@ -130,9 +102,16 @@ export function Kneeboard() {
     setCom(radio === 1 ? { ...com, c1s: mhz } : { ...com, c2s: mhz });
     toast(`${mhz} set as COM ${radio} standby`);
   };
-  const swap = (radio: 1 | 2) => setCom(radio === 1 ? { ...com, c1a: com.c1s, c1s: com.c1a } : { ...com, c2a: com.c2s, c2s: com.c2a });
+  const swap = (radio: 1 | 2) => { setFlip(0); requestAnimationFrame(() => setFlip(radio)); setTimeout(() => setFlip(0), 450); setCom(radio === 1 ? { ...com, c1a: com.c1s, c1s: com.c1a } : { ...com, c2a: com.c2s, c2s: com.c2a }); };
+  // COM1: approach (or tower) active, CTAF/ground standby. COM2: weather active, guard standby.
+  const loadPresets = () => {
+    const c1a = apt.towered ? (apt.tower ?? '') : (apt.approach?.[0]?.mhz ?? apt.ctaf ?? '');
+    const c1s = apt.towered ? (apt.ground ?? '') : (apt.ctaf ?? '');
+    setCom({ c1a, c1s, c2a: apt.wx.mhz, c2s: '121.500' });
+    toast(`COM presets loaded for ${apt.icao || 'this airport'}`);
+  };
   const resetAll = () => {
-    setSimOn(false); setAtis(null); setCom(blankCom); setDest(''); setFlips({}); setRwys({});
+    setAtis(null); setCom(blankCom); setDest(''); setFlips({}); setRwys({});
     toast('Kneeboard reset');
   };
 
@@ -155,8 +134,9 @@ export function Kneeboard() {
       <div className="kb-status" role="region" aria-label="Status">
         <div className="kb-status-top">
           <span className="kb-tail">N{tail}</span>
-          <ComPill n={1} a={com.c1a} s={com.c1s} onSwap={() => swap(1)} />
-          <ComPill n={2} a={com.c2a} s={com.c2s} onSwap={() => swap(2)} />
+          <ComPill n={1} a={com.c1a} s={com.c1s} onSwap={() => swap(1)} flip={flip === 1} />
+          <ComPill n={2} a={com.c2a} s={com.c2s} onSwap={() => swap(2)} flip={flip === 2} />
+          <Squawk />
         </div>
         <div className={`kb-gps ${fix ? 'live' : ''}`}>
           {fix && nav ? (
@@ -170,13 +150,12 @@ export function Kneeboard() {
               {phase && <span className="kb-phase">{PHASE_LABEL[phase]}</span>}
             </>
           ) : fix && !nav ? <span>GPS live · enter the airport's position on the Custom tab for distance</span>
-            : <span>{gpsOn && !simOn ? (gps.err || 'Waiting for a GPS fix…') : 'GPS off'}</span>}
-          {fix?.accM != null && fix.accM > 100 && !simOn && <span className="kb-warn"><Icon name="alert" size={16} /> GPS accuracy ±{Math.round(fix.accM)} m</span>}
+            : <span>{gpsOn ? (gps.err || 'Waiting for a GPS fix…') : 'GPS off'}</span>}
+          {fix?.accM != null && fix.accM > 100 && <span className="kb-warn"><Icon name="alert" size={16} /> GPS accuracy ±{Math.round(fix.accM)} m</span>}
         </div>
         <div className="kb-gps-btns">
-          <Button size="md" variant={gpsOn && !simOn ? 'primary' : 'secondary'} onClick={() => { setSimOn(false); setGpsOn(!gpsOn || simOn); }}>{gpsOn && !simOn ? 'GPS on' : 'Start GPS'}</Button>
-          <Button size="md" variant={simOn ? 'primary' : 'secondary'} disabled={apt.lat === null} onClick={() => setSimOn(!simOn)}>{simOn ? 'Stop demo' : 'Demo sim'}</Button>
-          {simOn && <div className="segmented small" role="group" aria-label="Sim speed">{[1, 5, 20].map((x) => <button key={x} className={simX === x ? 'on' : ''} onClick={() => setSimX(x)}>{x}×</button>)}</div>}
+          <Button size="md" variant={gpsOn ? 'primary' : 'secondary'} onClick={() => setGpsOn(!gpsOn)}>{gpsOn ? 'GPS on' : 'Start GPS'}</Button>
+          <Button size="md" variant={keepAwake ? 'primary' : 'secondary'} aria-pressed={keepAwake} onClick={() => setKeepAwake(!keepAwake)}>{keepAwake ? 'Screen stays on' : 'Screen can sleep'}</Button>
           <Button size="md" variant="ghost" onClick={resetAll}>Reset</Button>
         </div>
       </div>
@@ -186,6 +165,9 @@ export function Kneeboard() {
         {AIRPORTS.map((a) => <button key={a.icao} role="tab" aria-selected={aptId === a.icao} className={aptId === a.icao ? 'on' : ''} onClick={() => setAptId(a.icao)}>{a.icao}</button>)}
         <button role="tab" aria-selected={aptId === 'CUSTOM'} className={aptId === 'CUSTOM' ? 'on' : ''} onClick={() => setAptId('CUSTOM')}>{custom.icao || 'Custom'}</button>
       </div>
+
+      <DataAgeBanner />
+      <DivertBar fix={fix} custom={aptId === 'CUSTOM' ? apt : (custom.lat !== null ? custom : null)} callsign={`${callType} ${tail}`} onSelect={(icao) => setAptId(icao)} />
 
       {aptId === 'CUSTOM' && <CustomForm value={custom} onChange={setCustom} />}
 
@@ -221,7 +203,7 @@ export function Kneeboard() {
 
       {/* frequencies */}
       <section className="kb-card">
-        <h3>Frequencies</h3>
+        <div className="kb-card-head"><h3>Frequencies</h3><button className="link small" onClick={loadPresets}>Load {apt.icao || 'airport'} presets</button></div>
         <ul className="kb-freqs">
           {freqs.map((f, i) => (
             <li key={i}>
@@ -244,6 +226,10 @@ export function Kneeboard() {
         </section>
       )}
 
+      <EngineFlow />
+      <TodTool apt={apt} fix={fix} nm={nav?.nm ?? null} />
+      <DensityAltitudeTool apt={apt} />
+
       {/* calls */}
       <div className="segmented kb-mode" role="group" aria-label="Calls">
         <button className={!showDepart ? 'on' : ''} onClick={() => setShowDepart(false)}>Arrival</button>
@@ -260,7 +246,9 @@ export function Kneeboard() {
         </section>
       )}
 
-      <p className="fine kb-disclaimer">Reference only — not for navigation. Frequencies and runway data are from the FAA Chart Supplement as of Nov 2026 and change every 56 days. Confirm with current charts and ATIS/AWOS. GPS altitude is not pressure altitude.</p>
+      <BackupCard />
+
+      <p className="fine kb-disclaimer">Reference only — not for navigation. Frequencies and runway data are from the FAA Chart Supplement effective Nov 26, 2026 and change every 56 days. Confirm with current charts and ATIS/AWOS. GPS altitude is not pressure altitude.</p>
     </div>
   );
 }
@@ -273,9 +261,9 @@ function isActive(c: Call, phase: Phase | null) {
   return c.id === 'clear';
 }
 
-function ComPill({ n, a, s, onSwap }: { n: 1 | 2; a: string; s: string; onSwap: () => void }) {
+function ComPill({ n, a, s, onSwap, flip }: { n: 1 | 2; a: string; s: string; onSwap: () => void; flip?: boolean }) {
   return (
-    <button className="kb-com" onClick={onSwap} aria-label={`COM ${n}: active ${a || 'none'}, standby ${s || 'none'}. Tap to swap.`}>
+    <button className={`kb-com ${flip ? 'flip' : ''}`} onClick={onSwap} aria-label={`COM ${n}: active ${a || 'none'}, standby ${s || 'none'}. Tap to swap.`}>
       <span className="kb-com-n">COM{n} <span aria-hidden="true">⇄</span></span>
       <span className="kb-com-a mono">{a || '–––.–––'}</span>
       <span className="kb-com-s mono">{s || '–––.–––'}</span>
@@ -292,7 +280,10 @@ function CallCard({ c, active, onCopy }: { c: Call; active?: boolean; onCopy: ()
       </div>
       <p className="kb-script">{c.text}</p>
       {c.tip && <p className="fine">{c.tip}</p>}
-      <button className="link small" onClick={onCopy}>Copy</button>
+      <div className="kb-call-btns">
+        <button className="link small" onClick={onCopy}>Copy</button>
+        {canSpeak() && <button className="kb-speak" onClick={() => speak(c.text)} aria-label="Read this call aloud"><Icon name="speaker" size={18} /> Hear it</button>}
+      </div>
     </article>
   );
 }

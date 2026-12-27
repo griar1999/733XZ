@@ -358,3 +358,36 @@ describe('Kneeboard', () => {
     expect(calls.find((c) => c.id === 'clear')!.freq).toBe('121.700');
   });
 });
+
+import { densityAltitude, topOfDescent, nearestAirport, maydayText, validSquawk, dataAgeDays } from '../src/domain/kneeboard';
+describe('Kneeboard tools', () => {
+  it('density altitude', () => {
+    const r = densityAltitude(4001, 30, 29.92); // KTSP on a hot day
+    expect(r.pa).toBe(4001);
+    expect(r.isaC).toBe(7);
+    expect(r.da).toBeGreaterThan(6700); expect(r.da).toBeLessThan(6800);
+    expect(densityAltitude(510, 15, 30.12).pa).toBe(310);
+  });
+  it('top of descent', () => {
+    const t = topOfDescent(7500, 5000, 120);
+    expect(t).toEqual({ lose: 2500, nm3to1: 7.5, minutes: 5, nmAtRate: 10 });
+    expect(topOfDescent(4000, 5000, null).lose).toBe(0);
+  });
+  it('nearest, mayday, squawk, data age', () => {
+    const n = nearestAirport(AIRPORTS, 35.2, -118.5)!;
+    expect(n.apt.icao).toBe('KTSP');
+    expect(maydayText({ facility: 'Bakersfield Approach', callsign: 'Skyhawk 733XZ', position: '5 miles northwest of Tehachapi', altFt: 6480, souls: '2', fuel: '3' }))
+      .toBe('Mayday, Mayday, Mayday. Bakersfield Approach, Skyhawk 733XZ, 5 miles northwest of Tehachapi, 6,500, [nature of emergency], [intentions], 2 souls on board, 3 hours of fuel.');
+    expect(validSquawk('0421')).toBe(true); expect(validSquawk('1289')).toBe(false);
+    expect(dataAgeDays(new Date('2027-01-22T12:00:00Z'))).toBe(57);
+  });
+});
+
+import { radioSpeech } from '../src/ui/kneeboardTools';
+describe('Read aloud', () => {
+  it('speaks tail, runway and frequency like a pilot', () => {
+    expect(radioSpeech('Meadows Tower, Skyhawk 733XZ, right downwind runway 30R.')).toBe('Meadows Tower, Skyhawk seven three three X-ray Zulu, right downwind runway three zero right.');
+    expect(radioSpeech('Listen on 120.025 and [direction]')).toBe('Listen on one two zero point zero two five and blank');
+    expect(radioSpeech('CTAF 123.000')).toBe('CTAF one two three point zero');
+  });
+});

@@ -30,6 +30,9 @@ const paths: Record<string, string> = {
   receipt: 'M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21zM9 8h6M9 12h6M9 16h3',
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
   print: 'M7 9V4h10v5M7 17H5V10h14v7h-2M7 14h10v6H7z',
+  speaker: 'M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13',
+  timer: 'M10 2h4M12 14l3-3M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
+  fuel: 'M3 22h12M4 22V4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v18M14 10h2a2 2 0 0 1 2 2v5a2 2 0 0 0 4 0V8l-3-3M7 7h4',
 };
 
 export function Icon({ name, size = 22, label }: { name: keyof typeof paths | string; size?: number; label?: string }) {

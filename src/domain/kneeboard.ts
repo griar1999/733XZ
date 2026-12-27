@@ -268,3 +268,46 @@ export function blankCustom(): KbAirport {
   return { icao: '', name: 'Custom airport', spoken: '', lat: null, lon: null, elev: 0, tpa: 1000, magVar: 13, towered: false,
     runways: [{ id: '', pattern: 'L' }], wx: { label: 'AWOS', mhz: '' }, ctaf: '', tower: '', ground: '', approach: [{ label: 'Approach', mhz: '' }], approachName: '', hazards: [], custom: true };
 }
+
+// ---------- data age (FAA 56-day chart cycle) ----------
+export const DATA_EFFECTIVE = '2026-11-26';
+export function dataAgeDays(today: Date, effective = DATA_EFFECTIVE): number {
+  return Math.floor((today.getTime() - Date.parse(effective + 'T00:00:00Z')) / 86400e3);
+}
+
+// ---------- density altitude ----------
+/** Pressure and density altitude from field elevation (ft), OAT (°C) and altimeter (inHg). */
+export function densityAltitude(elevFt: number, oatC: number, altimeterInHg: number): { pa: number; da: number; isaC: number } {
+  const pa = elevFt + (29.92 - altimeterInHg) * 1000;
+  const isaC = 15 - (2 * pa) / 1000;
+  const da = pa + 120 * (oatC - isaC);
+  return { pa: Math.round(pa), da: Math.round(da), isaC: Math.round(isaC * 10) / 10 };
+}
+export const fToC = (f: number) => ((f - 32) * 5) / 9;
+
+// ---------- top of descent ----------
+/** Where to start down from `altFt` to `targetFt`: by the 3:1 rule and by a fixed descent rate at the groundspeed. */
+export function topOfDescent(altFt: number, targetFt: number, gsKt: number | null, fpm = 500): { lose: number; nm3to1: number; minutes: number; nmAtRate: number | null } {
+  const lose = Math.max(0, altFt - targetFt);
+  const minutes = lose / fpm;
+  return { lose: Math.round(lose), nm3to1: Math.round((lose / 1000) * 3 * 10) / 10, minutes: Math.round(minutes * 10) / 10, nmAtRate: gsKt ? Math.round(((minutes * gsKt) / 60) * 10) / 10 : null };
+}
+
+// ---------- nearest of the loaded airports ----------
+export function nearestAirport(list: KbAirport[], lat: number, lon: number): { apt: KbAirport; nm: number; toBrg: number; fromBrg: number } | null {
+  let best: { apt: KbAirport; nm: number; toBrg: number; fromBrg: number } | null = null;
+  for (const a of list) {
+    if (a.lat === null || a.lon === null) continue;
+    const nm = distanceNm(lat, lon, a.lat, a.lon);
+    if (!best || nm < best.nm) best = { apt: a, nm, toBrg: bearing(lat, lon, a.lat, a.lon), fromBrg: bearing(a.lat, a.lon, lat, lon) };
+  }
+  return best;
+}
+
+export function maydayText(o: { facility: string; callsign: string; position: string; altFt: number | null; souls: string; fuel: string }): string {
+  const alt = spokenAlt(o.altFt);
+  return `Mayday, Mayday, Mayday. ${o.facility || '[facility]'}, ${o.callsign}, ${o.position}, ${alt ?? '[altitude]'}, [nature of emergency], [intentions], ${o.souls || '[#]'} souls on board, ${o.fuel || '[#]'} hours of fuel.`;
+}
+
+/** A squawk code: four digits 0–7. */
+export const validSquawk = (s: string) => /^[0-7]{4}$/.test(s);
