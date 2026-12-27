@@ -288,7 +288,7 @@ export function Kneeboard() {
         {(Object.keys(TAB_LABEL) as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={`${tab === t ? 'on' : ''} ${activeTab === t ? 'live' : ''}`} onClick={() => setTab(t)}>{TAB_LABEL[t]}</button>)}
       </div>
       <div className="kb-calls">
-        {shown.map((c) => {
+        {shown.filter((c) => c.id !== nextCall?.id).map((c) => {
           const active = isActive(c, stage, prompt?.call.id);
           return <CallCard key={c.id} c={c} active={active} open={open[c.id] ?? active} onToggle={() => setOpen({ ...open, [c.id]: !(open[c.id] ?? active) })}
             onCopy={() => copy(c.text, 'Call copied')} onTune={() => c.freq && tune(c.freq, 1, c.to)} />;
