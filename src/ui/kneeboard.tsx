@@ -92,7 +92,8 @@ export function Kneeboard() {
   const [toId, setToId] = useStored<string>('legTo', 'KTSP');
   const [custom, setCustom] = useStored<KbAirport>('custom', blankCustom());
   const [rwys, setRwys] = useStored<Record<string, string>>('runways', {});
-  const [flips, setFlips] = useStored<Record<string, 'L' | 'R'>>('patterns', {});
+  const [flips, setFlips] = useStored<Record<string, 'L' | 'R'>>('patterns2', {});
+  const flipSide = (a: KbAirport, r: KbRunway) => { const k = `${a.icao}:${r.id}`; const pub = a.runways.find((x) => x.id === r.id)?.pattern; const next = r.pattern === 'L' ? 'R' : 'L'; const n = { ...flips }; if (next === pub) delete n[k]; else n[k] = next; setFlips(n); };
   const [atis, setAtis] = useStored<Record<string, string>>('atisBy', {});
   const [callType, setCallType] = useStored<string>('callsign', 'Skyhawk');
   const [com, setCom] = useStored<Com>('com', blankCom);
@@ -327,11 +328,11 @@ export function Kneeboard() {
       </div>
       {aptTab === 'dep' ? (<>
       <AirportCard label="Departure" apt={from} rwy={rFrom} atis={atis[from.icao] ?? null} wx={wx.data[from.icao]} wxLoading={wx.loading} wxErr={wx.err} onWx={wx.refresh}
-        onRwy={(id) => setRwys({ ...rwys, [from.icao]: id })} onFlip={() => setFlips({ ...flips, [`${from.icao}:${rFrom.id}`]: rFrom.pattern === 'L' ? 'R' : 'L' })}
+        onRwy={(id) => setRwys({ ...rwys, [from.icao]: id })} onFlip={() => flipSide(from, rFrom)}
         onAtis={(l) => setAtis({ ...atis, [from.icao]: l ?? '' })} onTune={tune} onCopy={copy} />
       </>) : (<>
       <AirportCard label="Arrival" apt={to} rwy={rTo} atis={atis[to.icao] ?? null} wx={wx.data[to.icao]} wxLoading={wx.loading} wxErr={wx.err} onWx={wx.refresh}
-        onRwy={(id) => setRwys({ ...rwys, [to.icao]: id })} onFlip={() => setFlips({ ...flips, [`${to.icao}:${rTo.id}`]: rTo.pattern === 'L' ? 'R' : 'L' })}
+        onRwy={(id) => setRwys({ ...rwys, [to.icao]: id })} onFlip={() => flipSide(to, rTo)}
         onAtis={(l) => setAtis({ ...atis, [to.icao]: l ?? '' })} onTune={tune} onCopy={copy} />
 
       </>)}
@@ -397,6 +398,7 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
           })}
         </div>
         <button className={`kb-side ${rwy.pattern === 'R' ? 'right' : ''}`} onClick={onFlip} aria-label="Switch traffic pattern side">{rwy.pattern === 'L' ? 'Left traffic' : 'Right traffic'}</button>
+        {apt.runways.find((x) => x.id === rwy.id)?.pattern !== rwy.pattern && <span className="kb-side-chg">Changed from published <button className="link small" onClick={onFlip}>Reset</button></span>}
       </div>
       {rwy.note && <p className="fine">{rwy.note}</p>}
       {f && (<div className="kb-ftabs-wrap">

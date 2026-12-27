@@ -752,3 +752,5 @@ html, body { overscroll-behavior-y: none; }
 .kb-wx-aside { margin-left: auto; }
 .kb-wx-aside + button { margin-left: 12px !important; }
 .kb-atis-sel { min-height: 44px; padding: 0 12px; border-radius: 10px; font-weight: 700; background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
+
+.kb-side-chg { font-size: .85rem; color: var(--warn, #E0A030); font-weight: 600; }
