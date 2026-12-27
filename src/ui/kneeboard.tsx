@@ -372,6 +372,9 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
     ...(apt.approach ?? []).filter((f) => f.mhz),
     ...(apt.freqs ?? []),
   ].filter(Boolean) as KbFreq[];
+  const [fsel, setFsel] = useStored<Record<string, number>>('freqTab', {});
+  const fi = Math.min(fsel[apt.icao] ?? 0, Math.max(freqs.length - 1, 0));
+  const f = freqs[fi];
   return (
     <details className="kb-card kb-drawer kb-apt" open>
       <summary>
@@ -402,19 +405,26 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
         )}
       </div>
       {rwy.note && <p className="fine">{rwy.note}</p>}
-      <ul className="kb-freqs">
-        {freqs.map((f, i) => (
-          <li key={i}>
-            <span className="kb-flabel">{f.label}{f.note && <span className="fine"> · {f.note}</span>}</span>
-            <span className="kb-mhz mono">{f.mhz}</span>
-            <span className="kb-fbtns">
-              <button onClick={() => onTune(f.mhz, 1, `${apt.icao} ${f.label}`)} aria-label={`Set ${f.mhz} as COM 1 standby`}>C1</button>
-              <button onClick={() => onTune(f.mhz, 2, `${apt.icao} ${f.label}`)} aria-label={`Set ${f.mhz} as COM 2 standby`}>C2</button>
-              <button onClick={() => onCopy(f.mhz, `${f.mhz} copied`)} aria-label={`Copy ${f.mhz}`}><Icon name="copy" size={18} /></button>
-            </span>
-          </li>
-        ))}
-      </ul>
+      {f && (<div className="kb-ftabs-wrap">
+        <div className="kb-ftabs" role="tablist" aria-label="Frequencies">
+          {freqs.map((x, i) => (
+            <button key={i} role="tab" aria-selected={i === fi} className={i === fi ? 'on' : ''} onClick={() => setFsel({ ...fsel, [apt.icao]: i })}>
+              <span>{x.label}</span><strong className="mono">{x.mhz}</strong>
+            </button>
+          ))}
+        </div>
+        <div className="kb-fpanel">
+          <div>
+            <div className="kb-flabel">{f.label}{f.note && <span className="fine"> · {f.note}</span>}</div>
+            <div className="kb-mhz mono">{f.mhz}</div>
+          </div>
+          <span className="kb-fbtns">
+            <button onClick={() => onTune(f.mhz, 1, `${apt.icao} ${f.label}`)} aria-label={`Set ${f.mhz} as COM 1 standby`}>C1</button>
+            <button onClick={() => onTune(f.mhz, 2, `${apt.icao} ${f.label}`)} aria-label={`Set ${f.mhz} as COM 2 standby`}>C2</button>
+            <button onClick={() => onCopy(f.mhz, `${f.mhz} copied`)} aria-label={`Copy ${f.mhz}`}><Icon name="copy" size={18} /></button>
+          </span>
+        </div>
+      </div>)}
       {apt.hazards.length > 0 && <ul className="kb-haz">{apt.hazards.map((h, i) => <li key={i} className={h.level}><Icon name="alert" size={18} /> {h.text}</li>)}</ul>}
     </details>
   );
