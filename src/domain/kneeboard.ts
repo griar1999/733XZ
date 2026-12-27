@@ -328,3 +328,87 @@ export const N733XZ = {
 export function glideNm(heightAglFt: number, ratio = N733XZ.glideRatio): number {
   return Math.max(0, (heightAglFt * ratio) / 6076.12);
 }
+
+// ---------- legs: from one airport to another ----------
+export type Tab = 'depart' | 'enroute' | 'arrival' | 'pattern';
+export const TAB_LABEL: Record<Tab, string> = { depart: '1. Departure / Taxi', enroute: '2. En route / FF', arrival: '3. Arrival / Inbound', pattern: '4. Pattern / Landing' };
+export interface LegCall extends Call { tab: Tab; airport: string }
+
+/** Departure calls at `from`, flight following, and arrival calls at `to`, with live position relative to each. */
+export function buildLegCalls(from: KbAirport, to: KbAirport, cFrom: CallCtx, cTo: CallCtx): LegCall[] {
+  const dep = buildCalls(from, { ...cFrom, destination: to.spoken || to.icao });
+  const arr = buildCalls(to, cTo);
+  const out: LegCall[] = [];
+  out.push({ id: 'dwx', phase: 'depart', tab: 'depart', airport: from.icao, title: `Departure weather (${from.wx.label})`, to: from.wx.label, freq: from.wx.mhz,
+    text: `Listen to ${from.spoken} ${from.wx.label} on ${from.wx.mhz}${from.wx.note ? ` (phone ${from.wx.note})` : ''}. Note wind, altimeter${from.towered ? ' and the ATIS letter' : ''}, then pick the runway.`,
+    tip: `Field ${from.elev.toLocaleString()}′. Check density altitude below.` });
+  for (const c of dep) if (c.phase === 'depart') out.push({ ...c, tab: 'depart', airport: from.icao });
+  if (from.towered) out.push({ id: 'handoff', phase: 'depart', tab: 'depart', airport: from.icao, title: 'Leaving Class D', to: from.approachName || `${from.spoken} Tower`, freq: from.approach?.[0]?.mhz || from.tower,
+    text: `Expect "frequency change approved" from ${from.spoken} Tower about 4–5 miles out. Then call ${from.approachName || 'approach'} for flight following.` });
+  for (const c of dep) if (c.phase === 'ff') out.push({ ...c, id: 'd' + c.id, tab: 'enroute', airport: from.icao });
+  for (const c of arr) {
+    if (c.id === 'wx') out.push({ ...c, id: 'awx', title: `${to.icao} weather (${to.wx.label})`, tab: 'arrival', airport: to.icao });
+    else if (c.phase === 'inbound') out.push({ ...c, tab: 'arrival', airport: to.icao });
+    else if (c.phase === 'pattern' || c.phase === 'ground') out.push({ ...c, tab: 'pattern', airport: to.icao });
+  }
+  return out;
+}
+
+export type Stage = 'depart' | 'enroute' | 'arrival' | 'pattern' | 'landed';
+/** Where we are on the leg, from distances to the departure and destination airports. */
+export function legStage(dFrom: number | null, dTo: number | null, gsKt: number | null): Stage | null {
+  if (dTo !== null && dTo <= 1.2) return gsKt !== null && gsKt < 35 ? 'landed' : 'pattern';
+  if (dTo !== null && dTo <= 6) return 'pattern';
+  if (dTo !== null && dTo <= 20) return 'arrival';
+  if (dFrom !== null && dFrom <= 6) return 'depart';
+  if (dFrom === null && dTo === null) return null;
+  return 'enroute';
+}
+
+/** Distance-triggered call prompts, in the order they happen on a leg. */
+export interface Trigger { id: string; callId: string; side: 'from' | 'to'; when: (dFrom: number, dTo: number, gs: number | null) => boolean }
+export function legTriggers(from: KbAirport): Trigger[] {
+  return [
+    { id: 'leave', callId: from.towered ? 'handoff' : 'leave', side: 'from', when: (f) => f >= 2.5 },
+    { id: 'ff', callId: 'dff1', side: 'from', when: (f, t) => f >= 6 && t > 20 },
+    { id: 'awx', callId: 'awx', side: 'to', when: (_f, t) => t <= 20 },
+    { id: 'inbound', callId: 'inbound', side: 'to', when: (_f, t) => t <= 10 },
+    { id: 'pattern', callId: 'pattern', side: 'to', when: (_f, t) => t <= 4 },
+    { id: 'clear', callId: 'clear', side: 'to', when: (_f, t, gs) => t <= 0.6 && gs !== null && gs < 25 },
+  ];
+}
+/**
+ * Which prompt to show now. Earlier ones that are already past are marked done quietly,
+ * so starting GPS mid-flight shows only the latest call, not a pile of old ones.
+ */
+export function nextTrigger(trs: Trigger[], done: string[], dFrom: number, dTo: number, gs: number | null): { show: Trigger | null; done: string[] } {
+  const due = trs.filter((t) => !done.includes(t.id) && t.when(dFrom, dTo, gs));
+  if (!due.length) return { show: null, done };
+  const last = due[due.length - 1];
+  const idx = trs.indexOf(last);
+  const nd = [...new Set([...done, ...trs.slice(0, idx + 1).map((t) => t.id)])];
+  return { show: last, done: nd };
+}
+
+/** COM presets for the stage of the leg: COM1 working frequencies, COM2 weather over guard. */
+export function comPresets(stage: Stage | null, from: KbAirport, to: KbAirport): { c1a: string; c1s: string; c2a: string; c2s: string; l1a: string; l1s: string; l2a: string; l2s: string } {
+  const ap = (a: KbAirport) => a.approach?.[0]?.mhz ?? '';
+  const apName = (a: KbAirport) => (a.approachName ? a.approachName.replace(' Approach', ' App') : 'Approach');
+  if (!stage || stage === 'depart') {
+    return from.towered
+      ? { c1a: from.ground ?? '', l1a: `${from.icao} Ground`, c1s: from.tower ?? '', l1s: `${from.icao} Tower`, c2a: from.wx.mhz, l2a: `${from.icao} ${from.wx.label}`, c2s: '121.500', l2s: 'Guard' }
+      : { c1a: from.ctaf ?? '', l1a: `${from.icao} CTAF`, c1s: ap(from), l1s: apName(from), c2a: from.wx.mhz, l2a: `${from.icao} ${from.wx.label}`, c2s: '121.500', l2s: 'Guard' };
+  }
+  if (stage === 'enroute') {
+    const c1a = ap(from) || ap(to), l1a = ap(from) ? apName(from) : apName(to);
+    // next frequency you'll need: the destination's approach, or its CTAF/tower if it's the same approach
+    const same = ap(to) === c1a;
+    const c1s = same ? ((to.towered ? to.tower : to.ctaf) ?? '') : ap(to);
+    const l1s = same ? `${to.icao} ${to.towered ? 'Tower' : 'CTAF'}` : apName(to);
+    return { c1a, l1a, c1s, l1s, c2a: to.wx.mhz, l2a: `${to.icao} ${to.wx.label}`, c2s: '121.500', l2s: 'Guard' };
+  }
+  // arrival / pattern / landed
+  return to.towered
+    ? { c1a: stage === 'landed' ? (to.ground ?? '') : (to.tower ?? ''), l1a: stage === 'landed' ? `${to.icao} Ground` : `${to.icao} Tower`, c1s: stage === 'landed' ? '' : (to.ground ?? ''), l1s: stage === 'landed' ? '' : `${to.icao} Ground`, c2a: to.wx.mhz, l2a: `${to.icao} ${to.wx.label}`, c2s: '121.500', l2s: 'Guard' }
+    : { c1a: stage === 'arrival' ? (ap(to) || to.ctaf || '') : (to.ctaf ?? ''), l1a: stage === 'arrival' && ap(to) ? apName(to) : `${to.icao} CTAF`, c1s: stage === 'arrival' ? (to.ctaf ?? '') : '', l1s: stage === 'arrival' ? `${to.icao} CTAF` : '', c2a: to.wx.mhz, l2a: `${to.icao} ${to.wx.label}`, c2s: '121.500', l2s: 'Guard' };
+}

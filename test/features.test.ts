@@ -401,3 +401,37 @@ describe('N733XZ numbers', () => {
     expect(N733XZ.weights.maxTakeoff - N733XZ.weights.empty).toBe(973);
   });
 });
+
+import { buildLegCalls, legStage, legTriggers, nextTrigger, comPresets } from '../src/domain/kneeboard';
+describe('Kneeboard legs', () => {
+  const bfl = AIRPORTS.find((a) => a.icao === 'KBFL')!, tsp = AIRPORTS.find((a) => a.icao === 'KTSP')!;
+  const ctx = (rw = bfl.runways[0]) => ({ callsign: 'Skyhawk 733XZ', runway: rw, nm: 12, fromBrg: 270, altFt: 6500, atis: null });
+  it('departure calls for KBFL, arrival for KTSP, FF to Tehachapi', () => {
+    const calls = buildLegCalls(bfl, tsp, ctx(), ctx(tsp.runways[0]));
+    expect(calls.filter((c) => c.tab === 'depart').every((c) => c.airport === 'KBFL')).toBe(true);
+    expect(calls.find((c) => c.id === 'inbound')!.text).toContain('Tehachapi traffic');
+    expect(calls.find((c) => c.id === 'dff2')!.text).toContain('request flight following to Tehachapi');
+    expect(calls.find((c) => c.id === 'handoff')).toBeTruthy();
+  });
+  it('stages and one-at-a-time prompts', () => {
+    expect([legStage(1, 30, 0), legStage(15, 25, 110), legStage(25, 14, 110), legStage(30, 3, 90), legStage(31, 0.2, 10)]).toEqual(['depart', 'enroute', 'arrival', 'pattern', 'landed']);
+    const trs = legTriggers(bfl);
+    let r = nextTrigger(trs, [], 3, 28, 100); expect(r.show!.id).toBe('leave');
+    r = nextTrigger(trs, r.done, 4, 27, 100); expect(r.show).toBeNull();
+    r = nextTrigger(trs, r.done, 7, 24, 110); expect(r.show!.id).toBe('ff');
+    // GPS started 8 NM from destination: only the inbound call shows, earlier ones skipped
+    r = nextTrigger(trs, [], 25, 8, 110); expect(r.show!.callId).toBe('inbound'); expect(r.done).toEqual(['leave', 'ff', 'awx', 'inbound']);
+  });
+  it('COM presets follow the leg', () => {
+    expect(comPresets('depart', bfl, tsp)).toMatchObject({ c1a: '121.700', c1s: '118.100', c2a: '118.600', c2s: '121.500' });
+    expect(comPresets('arrival', bfl, tsp)).toMatchObject({ c1a: '118.800', c1s: '123.000', c2a: '120.025' });
+    expect(comPresets('pattern', bfl, tsp)).toMatchObject({ c1a: '123.000' });
+  });
+});
+describe('Kneeboard en route presets', () => {
+  it('no duplicate when both airports share an approach', () => {
+    const bfl = AIRPORTS.find((a) => a.icao === 'KBFL')!, tsp = AIRPORTS.find((a) => a.icao === 'KTSP')!, fch = AIRPORTS.find((a) => a.icao === 'KFCH')!;
+    expect(comPresets('enroute', bfl, tsp)).toMatchObject({ c1a: '118.800', c1s: '123.000', l1s: 'KTSP CTAF' });
+    expect(comPresets('enroute', bfl, fch)).toMatchObject({ c1a: '118.800', c1s: '119.600' });
+  });
+});
