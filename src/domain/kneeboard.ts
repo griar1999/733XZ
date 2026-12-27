@@ -116,6 +116,80 @@ export const AIRPORTS: KbAirport[] = [
       { text: 'Restricted area R-2301W immediately southeast.', level: 'alert' },
     ],
   },
+  {
+    icao: 'KMIT', name: 'Shafter – Minter Field', spoken: 'Shafter', lat: 35.5075, lon: -119.1921, elev: 424, tpa: 1425, magVar: 13,
+    towered: false,
+    runways: [
+      { id: '30', pattern: 'L', note: '4,501′ · longest' },
+      { id: '12', pattern: 'R', note: '4,501′ · RIGHT traffic' },
+      { id: '26', pattern: 'R', note: '2,972′ · RIGHT traffic' },
+      { id: '08', pattern: 'L', note: '2,972′' },
+      { id: '35', pattern: 'L' },
+      { id: '17', pattern: 'R', note: 'RIGHT traffic' },
+    ],
+    wx: { label: 'AWOS-3', mhz: '121.125', note: '661-393-8596' }, ctaf: '122.900',
+    approachName: 'Bakersfield Approach',
+    approach: [{ label: 'Approach N', mhz: '118.900' }, { label: 'Approach S', mhz: '118.800' }],
+    hazards: [
+      { text: 'Three runways — 12, 26 and 17 are RIGHT traffic.', level: 'alert' },
+      { text: 'KBFL Class D 8 NM southeast.', level: 'caution' },
+    ],
+  },
+  {
+    icao: 'KDLO', name: 'Delano Municipal', spoken: 'Delano', lat: 35.7456, lon: -119.2364, elev: 316, tpa: 1116, magVar: 12,
+    towered: false,
+    runways: [
+      { id: '33', pattern: 'L', note: '5,659′ · painted "32" on the pavement' },
+      { id: '15', pattern: 'R', note: '5,659′ · RIGHT traffic · displaced 1,629′ · painted "14"' },
+    ],
+    wx: { label: 'AWOS-3P', mhz: '119.550', note: '661-721-2668' }, ctaf: '122.800',
+    approachName: 'Bakersfield Approach',
+    approach: [{ label: 'Approach', mhz: '118.900' }],
+    freqs: [{ label: 'LA Center (night)', mhz: '127.100' }],
+    hazards: [
+      { text: 'Runway renamed 15/33 — markings still read 14/32. Use 15/33 on the radio.', level: 'alert' },
+      { text: 'Pattern 800′ AGL (1,116′ MSL), not 1,000′.', level: 'caution' },
+      { text: 'Rwy 15 is RIGHT traffic, with a 1,629′ displaced threshold.', level: 'caution' },
+    ],
+  },
+  {
+    icao: 'KFAT', name: 'Fresno Yosemite Intl', spoken: 'Fresno', lat: 36.7766, lon: -119.7188, elev: 336, tpa: 1303, magVar: 13,
+    towered: true, towerHours: 'Tower 24 hours · Class C',
+    runways: [
+      { id: '29R', pattern: 'R', note: '9,539′ · RIGHT traffic' },
+      { id: '29L', pattern: 'L', note: '8,008′' },
+      { id: '11L', pattern: 'L', note: '9,539′' },
+      { id: '11R', pattern: 'R', note: '8,008′ · RIGHT traffic' },
+    ],
+    wx: { label: 'ATIS', mhz: '121.350', note: '559-454-9843' }, tower: '118.200', ground: '121.700',
+    approachName: 'Fresno Approach',
+    approach: [{ label: 'App 091–239°', mhz: '132.350' }, { label: 'App 240–090°', mhz: '119.600' }, { label: 'App S/SE Visalia', mhz: '118.500' }],
+    freqs: [{ label: 'Clearance', mhz: '124.350' }, { label: 'UNICOM', mhz: '122.950' }],
+    hazards: [
+      { text: 'Class C — two-way contact with Fresno Approach before entering.', level: 'alert' },
+      { text: 'Air National Guard fighters (144th FW) — expect fast traffic.', level: 'caution' },
+      { text: 'Approach frequency depends on your bearing from the field: 132.35 from 091–239°, 119.6 from 240–090°.', level: 'caution' },
+      { text: 'Single-engine TPA 1,303′ MSL. Noise-sensitive airport.', level: 'caution' },
+    ],
+  },
+  {
+    icao: 'KCMA', name: 'Camarillo', spoken: 'Camarillo', lat: 34.2138, lon: -119.0944, elev: 77, tpa: 877, magVar: 14,
+    towered: true, towerHours: '0700–2100 local. Closed: CTAF 128.2, Class G; land Rwy 8 if able.',
+    runways: [
+      { id: '26', pattern: 'L', note: '6,013′' },
+      { id: '08', pattern: 'R', note: '6,013′ · RIGHT traffic' },
+    ],
+    wx: { label: 'ATIS', mhz: '126.025', note: '805-384-9294' }, tower: '128.200', ground: '121.800', ctaf: '128.200',
+    approachName: 'Point Mugu Approach',
+    approach: [{ label: 'Approach', mhz: '124.700' }],
+    freqs: [{ label: 'Clearance', mhz: '120.750' }, { label: 'UNICOM', mhz: '122.950' }],
+    hazards: [
+      { text: 'Single-engine TPA 800′ AGL (877′ MSL).', level: 'caution' },
+      { text: 'Point Mugu NAS 6 NM south, Oxnard 6 NM west — stay with Point Mugu Approach.', level: 'caution' },
+      { text: 'Ultralights in the southwest quadrant. Wildlife on and near the airport.', level: 'caution' },
+      { text: 'Coastal marine layer — check the METAR before departing the valley.', level: 'caution' },
+    ],
+  },
 ];
 
 // ---------- GPS math ----------

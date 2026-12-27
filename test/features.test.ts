@@ -487,3 +487,19 @@ describe('METAR visibility text', () => {
     expect(parseMetar('KBFL 270953Z 31009KT 1 1/2SM BR 12/10 A3018', n)!.visText).toBe('1 1/2 SM');
   });
 });
+describe('More airports', () => {
+  it('has Shafter, Delano, Fresno, Camarillo with sane data', () => {
+    for (const id of ['KMIT', 'KDLO', 'KFAT', 'KCMA']) {
+      const a = AIRPORTS.find((x) => x.icao === id)!;
+      expect(a).toBeTruthy();
+      expect(a.runways.length).toBeGreaterThan(0);
+      expect(a.wx.mhz).toMatch(/^1\d\d\.\d{3}$/);
+      expect(a.tpa).toBeGreaterThan(a.elev);
+    }
+    const bfl = AIRPORTS.find((a) => a.icao === 'KBFL')!, mit = AIRPORTS.find((a) => a.icao === 'KMIT')!;
+    const d = distanceNm(bfl.lat!, bfl.lon!, mit.lat!, mit.lon!);
+    expect(d).toBeGreaterThan(6); expect(d).toBeLessThan(9); // airnav: 8 nm
+    const calls = buildLegCalls(bfl, AIRPORTS.find((a) => a.icao === 'KDLO')!, { callsign: 'Skyhawk 733XZ', runway: bfl.runways[0], nm: 1, fromBrg: 0, altFt: null, atis: null }, { callsign: 'Skyhawk 733XZ', runway: { id: '15', pattern: 'R' }, nm: 9, fromBrg: 160, altFt: 3000, atis: null });
+    expect(calls.find((c) => c.id === 'pattern')!.text).toContain('entering right downwind runway 15, Delano');
+  });
+});
