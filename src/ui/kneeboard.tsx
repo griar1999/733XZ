@@ -383,24 +383,6 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
         <strong>{apt.icao}</strong> <span className="fine">{apt.name} · {apt.elev.toLocaleString()}′ · TPA {apt.tpa.toLocaleString()}′ · {apt.towered ? 'Towered' : 'Non-towered'}</span>
       </summary>
       {apt.towerHours && <p className="fine">{apt.towerHours}</p>}
-      <div className="kb-row">
-        <span className="kb-lbl">Runway</span>
-        <div className="segmented kb-rwys" role="group" aria-label={`${label} runway`}>
-          {apt.runways.filter((r) => r.id).map((r) => {
-            const c = windComponents(wx?.metar?.wind ?? null, r, apt.magVar);
-            const best = bestRunway(apt, wx?.metar?.wind ?? null) === r.id;
-            return (
-              <button key={r.id} className={rwy.id === r.id ? 'on' : ''} onClick={() => onRwy(r.id)} aria-label={`Runway ${r.id}${c ? `, headwind ${c.head}, crosswind ${Math.abs(c.cross)}` : ''}${best ? ', best for the wind' : ''}`}>
-                <span>{r.id}{best && <span className="kb-best" aria-hidden="true">★</span>}</span>
-                {c && (c.head !== 0 || c.cross !== 0) && <small className={c.head < 0 ? 'tail' : ''}>{c.head < 0 ? `T${-c.head}` : `H${c.head}`} X{Math.abs(c.cross)}</small>}
-              </button>
-            );
-          })}
-        </div>
-        <button className={`kb-side ${rwy.pattern === 'R' ? 'right' : ''}`} onClick={onFlip} aria-label="Switch traffic pattern side">{rwy.pattern === 'L' ? 'Left traffic' : 'Right traffic'}</button>
-        {apt.runways.find((x) => x.id === rwy.id)?.pattern !== rwy.pattern && <span className="kb-side-chg">Changed from published <button className="link small" onClick={onFlip}>Reset</button></span>}
-      </div>
-      {rwy.note && <p className="fine">{rwy.note}</p>}
       {f && (<div className="kb-ftabs-wrap">
         <div className="kb-ftabs" role="tablist" aria-label="Frequencies">
           {freqs.map((x, i) => (
@@ -421,6 +403,24 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
           </span>
         </div>
       </div>)}
+      <div className="kb-row kb-rwyrow">
+        <span className="kb-lbl">Runway</span>
+        <div className="segmented kb-rwys" role="group" aria-label={`${label} runway`}>
+          {apt.runways.filter((r) => r.id).map((r) => {
+            const c = windComponents(wx?.metar?.wind ?? null, r, apt.magVar);
+            const best = bestRunway(apt, wx?.metar?.wind ?? null) === r.id;
+            return (
+              <button key={r.id} className={rwy.id === r.id ? 'on' : ''} onClick={() => onRwy(r.id)} aria-label={`Runway ${r.id}${c ? `, headwind ${c.head}, crosswind ${Math.abs(c.cross)}` : ''}${best ? ', best for the wind' : ''}`}>
+                <span>{r.id}{best && <span className="kb-best" aria-hidden="true">★</span>}</span>
+                {c && (c.head !== 0 || c.cross !== 0) && <small className={c.head < 0 ? 'tail' : ''}>{c.head < 0 ? `T${-c.head}` : `H${c.head}`} X{Math.abs(c.cross)}</small>}
+              </button>
+            );
+          })}
+        </div>
+        <button className={`kb-side ${rwy.pattern === 'R' ? 'right' : ''}`} onClick={onFlip} aria-label="Switch traffic pattern side">{rwy.pattern === 'L' ? 'Left traffic' : 'Right traffic'}</button>
+        {apt.runways.find((x) => x.id === rwy.id)?.pattern !== rwy.pattern && <span className="kb-side-chg">Changed from published <button className="link small" onClick={onFlip}>Reset</button></span>}
+      </div>
+      {rwy.note && <p className="kb-rwynote">{rwy.note}</p>}
       <WxBlock entry={wx} loading={wxLoading} err={wxErr} onRefresh={onWx} aside={apt.towered ? (
         <select className="kb-atis-sel" aria-label={`${label} ATIS letter`} value={atis ?? ''} onChange={(e) => onAtis(e.target.value || null)}>
           <option value="">ATIS —</option>

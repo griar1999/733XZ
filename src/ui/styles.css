@@ -754,3 +754,11 @@ html, body { overscroll-behavior-y: none; }
 .kb-atis-sel { min-height: 44px; padding: 0 12px; border-radius: 10px; font-weight: 700; background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
 
 .kb-side-chg { font-size: .85rem; color: var(--warn, #E0A030); font-weight: 600; }
+
+/* bigger runway row */
+.kb-rwyrow { margin-top: 6px; }
+.kb-rwyrow .kb-lbl { font-size: .9rem; }
+.kb-rwyrow .kb-rwys button { min-height: 60px; min-width: 76px; font-size: 1.3rem; }
+.kb-rwyrow .kb-rwys button small { font-size: .9rem; }
+.kb-rwyrow .kb-side { min-height: 56px; font-size: 1.15rem; padding: 0 18px; }
+.kb-rwynote { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--fg); }
