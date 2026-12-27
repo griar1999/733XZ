@@ -6,11 +6,12 @@ import { Button, Icon } from './components';
 import { useStored } from './kbStore';
 import { isDark, setThemePref } from './theme';
 import { WeatherView } from './wxTab';
+import { faaToAirport } from '../domain/faaAirport';
 import { useWx, WxBlock, metarSummary, type WxEntry } from './wxUi';
 import { bestRunway, windComponents } from '../domain/wx';
 import { AircraftNumbers, DataAgeBanner, DivertBar, EngineFlow, DensityAltitudeTool, TodTool, Squawk, BackupCard, speak, canSpeak } from './kneeboardTools';
 import {
-  AIRPORTS, ATIS_LETTERS, bearing, blankCustom, buildLegCalls, carbHeatDue, cardinal, comPresets, distanceNm, legStage, legTriggers, msToKt, mToFt, nextTrigger,
+  AIRPORTS, ATIS_LETTERS, bearing, buildLegCalls, carbHeatDue, cardinal, comPresets, distanceNm, legStage, legTriggers, msToKt, mToFt, nextTrigger,
   TAB_LABEL, type KbAirport, type KbFreq, type KbRunway, type LegCall, type Stage, type Tab,
 } from '../domain/kneeboard';
 
@@ -91,7 +92,8 @@ export function Kneeboard() {
   const tail = (db.settings.tailNumber || 'N733XZ').replace(/^N/i, '');
   const [fromId, setFromId] = useStored<string>('legFrom', 'KBFL');
   const [toId, setToId] = useStored<string>('legTo', 'KTSP');
-  const [custom, setCustom] = useStored<KbAirport>('custom', blankCustom());
+  const [added, setAdded] = useStored<KbAirport[]>('addedAirports', []);
+  const allApts = [...AIRPORTS, ...added];
   const [rwys, setRwys] = useStored<Record<string, string>>('runways', {});
   const [flips, setFlips] = useStored<Record<string, 'L' | 'R'>>('patterns2', {});
   const flipSide = (a: KbAirport, r: KbRunway) => { const k = `${a.icao}:${r.id}`; const pub = a.runways.find((x) => x.id === r.id)?.pattern; const next = r.pattern === 'L' ? 'R' : 'L'; const n = { ...flips }; if (next === pub) delete n[k]; else n[k] = next; setFlips(n); };
@@ -114,9 +116,7 @@ export function Kneeboard() {
   const [dark, setDark] = useState(isDark());
   useEffect(() => { const f = () => setDark(isDark()); window.addEventListener('theme-change', f); return () => window.removeEventListener('theme-change', f); }, []);
 
-  const resolve = (id: string): KbAirport => id === 'CUSTOM'
-    ? { ...custom, icao: custom.icao || 'CUSTOM', spoken: custom.spoken || custom.name || custom.icao || 'Custom', custom: true }
-    : (AIRPORTS.find((a) => a.icao === id) ?? AIRPORTS[0]);
+  const resolve = (id: string): KbAirport => allApts.find((a) => a.icao === id) ?? AIRPORTS[0];
   const from = resolve(fromId), to = resolve(toId);
   const rwyOf = (a: KbAirport) => { const r = a.runways.find((x) => x.id === rwys[a.icao]) ?? a.runways[0]; return { ...r, pattern: flips[`${a.icao}:${r.id}`] ?? r.pattern }; };
   const rFrom = rwyOf(from), rTo = rwyOf(to);
@@ -230,7 +230,7 @@ export function Kneeboard() {
               {fix.altFt !== null && <span>ALT <strong>{(Math.round(fix.altFt / 10) * 10).toLocaleString()}</strong>′ GPS</span>}
               {stage && <span className="kb-phase">{STAGE_LABEL[stage]}</span>}
             </>
-          ) : fix ? <span>GPS live · add the custom airport's latitude/longitude for distances</span>
+          ) : fix ? <span>GPS live · this airport has no position on file</span>
             : <span>{gpsOn ? (gps.err || 'Waiting for a GPS fix…') : 'GPS off'}</span>}
           {fix?.accM != null && fix.accM > 100 && <span className="kb-warn"><Icon name="alert" size={16} /> GPS accuracy ±{Math.round(fix.accM)} m</span>}
           <div className="kb-gps-btns">
@@ -287,7 +287,7 @@ export function Kneeboard() {
           </div>
         </section>
       )}
-      <DivertBar fix={fix} custom={custom.lat !== null ? resolve('CUSTOM') : null} callsign={callsign} onSelect={(icao) => setToId(icao)} />
+      <DivertBar fix={fix} extra={added} callsign={callsign} onSelect={(icao) => setToId(icao)} />
 
       {/* calls */}
       <div className="kb-tabs" role="tablist" aria-label="Phase">
@@ -309,15 +309,15 @@ export function Kneeboard() {
         <summary><strong>Flight leg</strong> <span className="fine mono">{from.icao} → {to.icao} · {callType} {tail}</span></summary>
         <div className="kb-leg">
           <label className="kb-legsel">From<select value={fromId} onChange={(e) => setFromId(e.target.value)}>
-            {AIRPORTS.map((a) => <option key={a.icao} value={a.icao}>{a.icao} — {a.name}</option>)}<option value="CUSTOM">{custom.icao || 'Custom airport'}</option></select></label>
+            {allApts.map((a) => <option key={a.icao} value={a.icao}>{a.icao} — {a.name}{a.custom ? ' (added)' : ''}</option>)}</select></label>
           <button className="kb-legswap" aria-label="Swap from and to" onClick={() => { setFromId(toId); setToId(fromId); }}>⇄</button>
           <label className="kb-legsel">To<select value={toId} onChange={(e) => setToId(e.target.value)}>
-            {AIRPORTS.map((a) => <option key={a.icao} value={a.icao}>{a.icao} — {a.name}</option>)}<option value="CUSTOM">{custom.icao || 'Custom airport'}</option></select></label>
+            {allApts.map((a) => <option key={a.icao} value={a.icao}>{a.icao} — {a.name}{a.custom ? ' (added)' : ''}</option>)}</select></label>
         </div>
         <div className="kb-row">
           <span className="kb-lbl">Call sign</span>
           <div className="segmented" role="group" aria-label="Call sign">{['Skyhawk', 'Cessna'].map((c) => <button key={c} className={callType === c ? 'on' : ''} onClick={() => setCallType(c)}>{c} {tail}</button>)}</div>
-          <button className="link small" onClick={() => setShowCustom(!showCustom)}>{showCustom ? 'Hide custom airport' : '+ Custom airport'}</button>
+          <button className="link small" onClick={() => setShowCustom(!showCustom)}>{showCustom ? 'Close' : '+ Add airport'}</button>
         </div>
         {isAdmin && (
           <div className="kb-row">
@@ -327,7 +327,8 @@ export function Kneeboard() {
           </div>
         )}
       </details>
-      {showCustom && <CustomForm value={custom} onChange={setCustom} />}
+      {showCustom && <AddAirport added={added} builtIn={AIRPORTS.map((a) => a.icao)} onSave={(a) => { setAdded([...added.filter((x) => x.icao !== a.icao), a]); setToId(a.icao); }}
+        onRemove={(icao) => { setAdded(added.filter((x) => x.icao !== icao)); if (toId === icao) setToId(AIRPORTS[1].icao); if (fromId === icao) setFromId(AIRPORTS[0].icao); }} />}
 
       <div className="kb-apttabs" role="tablist" aria-label="Airport">
         <button role="tab" aria-selected={aptTab === 'dep'} className={aptTab === 'dep' ? 'on' : ''} onClick={() => setAptTab('dep')}><span>Departure</span><strong className="mono">{from.icao}</strong><em>{from.name}</em></button>
@@ -485,31 +486,69 @@ function CallCard({ c, active, open, onToggle, onCopy, onTune }: { c: LegCall; a
   );
 }
 
-function CustomForm({ value, onChange }: { value: KbAirport; onChange: (a: KbAirport) => void }) {
-  const set = (patch: Partial<KbAirport>) => onChange({ ...value, ...patch });
-  const num = (s: string) => (s.trim() === '' || !Number.isFinite(Number(s)) ? null : Number(s));
-  const rw = value.runways[0] ?? { id: '', pattern: 'L' as const };
+function AddAirport({ added, builtIn, onSave, onRemove }: { added: KbAirport[]; builtIn: string[]; onSave: (a: KbAirport) => void; onRemove: (icao: string) => void }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [apt, setApt] = useState<KbAirport | null>(null);
+  const look = async () => {
+    const id = code.trim().toUpperCase();
+    if (!/^[A-Z0-9]{3,4}$/.test(id)) { setErr('Enter a 3- or 4-letter airport code, like KVIS.'); return; }
+    if (builtIn.includes(id) || builtIn.includes('K' + id)) { setErr(`${id} is already in the list.`); return; }
+    setBusy(true); setErr(''); setApt(null);
+    try {
+      const r = await fetch(`/api/airport?id=${encodeURIComponent(id)}`, { credentials: 'same-origin' });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Could not get FAA data.');
+      const a = faaToAirport(d.airport);
+      if (!a) throw new Error('The FAA record could not be read.');
+      setApt(a);
+    } catch (e) { setErr(navigator.onLine ? (e as Error).message : 'You are offline. Try again with a connection.'); }
+    finally { setBusy(false); }
+  };
+  const setRw = (i: number, pattern: 'L' | 'R') => apt && setApt({ ...apt, runways: apt.runways.map((r, j) => (j === i ? { ...r, pattern } : r)) });
   return (
-    <section className="kb-card kb-custom">
-      <h3>Custom airport</h3>
-      <div className="kb-grid">
-        <label>ICAO<input value={value.icao} maxLength={5} autoCapitalize="characters" onChange={(e) => set({ icao: e.target.value.toUpperCase() })} /></label>
-        <label>Name on the radio<input value={value.spoken} placeholder="e.g. Delano" onChange={(e) => set({ spoken: e.target.value, name: e.target.value || 'Custom airport' })} /></label>
-        <label>Field elev (ft)<input inputMode="numeric" value={value.elev || ''} onChange={(e) => { const el = num(e.target.value) ?? 0; set({ elev: el, tpa: el + 1000 }); }} /></label>
-        <label>Runway<input value={rw.id} maxLength={4} onChange={(e) => set({ runways: [{ ...rw, id: e.target.value.toUpperCase() }] })} /></label>
-        <label>Traffic<select value={rw.pattern} onChange={(e) => set({ runways: [{ ...rw, pattern: e.target.value as 'L' | 'R' }] })}><option value="L">Left</option><option value="R">Right</option></select></label>
-        <label className="kb-check"><input type="checkbox" checked={value.towered} onChange={(e) => set({ towered: e.target.checked })} /> Towered</label>
-        <label>ATIS / AWOS<input className="mono" inputMode="decimal" value={value.wx.mhz} onChange={(e) => set({ wx: { label: value.towered ? 'ATIS' : 'AWOS', mhz: e.target.value } })} /></label>
-        {value.towered
-          ? <label>Tower<input className="mono" inputMode="decimal" value={value.tower ?? ''} onChange={(e) => set({ tower: e.target.value })} /></label>
-          : <label>CTAF<input className="mono" inputMode="decimal" value={value.ctaf ?? ''} onChange={(e) => set({ ctaf: e.target.value })} /></label>}
-        {value.towered && <label>Ground<input className="mono" inputMode="decimal" value={value.ground ?? ''} onChange={(e) => set({ ground: e.target.value })} /></label>}
-        <label>Approach<input className="mono" inputMode="decimal" value={value.approach?.[0]?.mhz ?? ''} onChange={(e) => set({ approach: [{ label: 'Approach', mhz: e.target.value }] })} /></label>
-        <label>Approach name<input value={value.approachName ?? ''} placeholder="e.g. Bakersfield Approach" onChange={(e) => set({ approachName: e.target.value })} /></label>
-        <label>Latitude<input inputMode="decimal" placeholder="35.4336" value={value.lat ?? ''} onChange={(e) => set({ lat: num(e.target.value) })} /></label>
-        <label>Longitude<input inputMode="decimal" placeholder="-119.0568" value={value.lon ?? ''} onChange={(e) => set({ lon: num(e.target.value) })} /></label>
+    <section className="kb-card kb-addapt">
+      <h3>Add airport</h3>
+      <div className="kb-addapt-row">
+        <input aria-label="Airport code" placeholder="e.g. KVIS" value={code} maxLength={4} autoCapitalize="characters" className="mono"
+          onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr(''); }} onKeyDown={(e) => { if (e.key === 'Enter') void look(); }} aria-describedby="addapt-err" />
+        <Button size="md" onClick={() => void look()} disabled={busy}>{busy ? 'Looking up…' : 'Get FAA data'}</Button>
       </div>
-      <p className="fine">Latitude and longitude are optional. Without them, calls show [__] for distance and direction.</p>
+      <p id="addapt-err" className="fine" aria-live="polite">{err}</p>
+      {apt && (
+        <div className="kb-addapt-prev">
+          <p><strong className="mono">{apt.icao}</strong> {apt.name} · {apt.elev.toLocaleString()}′ · {apt.towered ? 'Towered' : 'Non-towered'} · var {apt.magVar}°{apt.magVar >= 0 ? 'E' : 'W'}</p>
+          <label className="kb-addapt-tpa">Pattern altitude (ft MSL)<input inputMode="numeric" className="mono" value={apt.tpa} onChange={(e) => setApt({ ...apt, tpa: Number(e.target.value.replace(/\D/g, '')) || 0 })} /></label>
+          <div className="kb-addapt-rwys">
+            {apt.runways.map((r, i) => (
+              <div key={r.id + i} className="kb-addapt-rwy">
+                <strong>{r.id || '—'}</strong>{r.note && <span className="fine">{r.note}</span>}
+                <div className="segmented" role="group" aria-label={`Runway ${r.id} traffic`}>
+                  <button className={r.pattern === 'L' ? 'on' : ''} onClick={() => setRw(i, 'L')}>Left</button>
+                  <button className={r.pattern === 'R' ? 'on' : ''} onClick={() => setRw(i, 'R')}>Right</button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <ul className="kb-addapt-freqs">
+            {apt.wx.mhz && <li>{apt.wx.label} <span className="mono">{apt.wx.mhz}</span></li>}
+            {apt.tower && <li>Tower <span className="mono">{apt.tower}</span></li>}
+            {apt.ground && <li>Ground <span className="mono">{apt.ground}</span></li>}
+            {apt.ctaf && <li>CTAF <span className="mono">{apt.ctaf}</span></li>}
+            {apt.approach?.map((f, i) => <li key={'a' + i}>{f.label} <span className="mono">{f.mhz}</span></li>)}
+            {apt.freqs?.map((f, i) => <li key={'f' + i}>{f.label} <span className="mono">{f.mhz}</span></li>)}
+          </ul>
+          <p className="fine">The FAA data has no traffic sides. Every runway starts as Left — check the Chart Supplement and switch any right-traffic runway before saving.</p>
+          <Button size="md" variant="primary" onClick={() => { onSave(apt); setApt(null); setCode(''); }}>Save {apt.icao}</Button>
+        </div>
+      )}
+      {added.length > 0 && (
+        <div className="kb-addapt-list">
+          <span className="kb-lbl">Added on this device</span>
+          {added.map((a) => <span key={a.icao} className="kb-addapt-chip"><span className="mono">{a.icao}</span> {a.name} <button className="link small" onClick={() => onRemove(a.icao)} aria-label={`Remove ${a.icao}`}>Remove</button></span>)}
+        </div>
+      )}
     </section>
   );
 }

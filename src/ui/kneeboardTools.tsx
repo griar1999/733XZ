@@ -77,12 +77,12 @@ export function Squawk() {
 }
 
 // ---------- nearest + Mayday ----------
-export function DivertBar({ fix, custom, callsign, onSelect }: { fix: Fix | null; custom: KbAirport | null; callsign: string; onSelect: (icao: string) => void }) {
+export function DivertBar({ fix, extra, callsign, onSelect }: { fix: Fix | null; extra: KbAirport[]; callsign: string; onSelect: (icao: string) => void }) {
   const [open, setOpen] = useState(false);
   const [souls, setSouls] = useStored<string>('souls', '');
   const [fuel, setFuel] = useStored<string>('fuelHrs', '');
   const { toast } = useApp();
-  const list = custom && custom.lat !== null ? [...AIRPORTS, custom] : AIRPORTS;
+  const list = [...AIRPORTS, ...extra.filter((a) => a.lat !== null)];
   const near = fix ? nearestAirport(list, fix.lat, fix.lon) : null;
   const mv = near?.apt.magVar ?? 13;
   const facility = near?.apt.approachName || (near?.apt.towered ? `${near.apt.spoken} Tower` : '');
@@ -91,7 +91,7 @@ export function DivertBar({ fix, custom, callsign, onSelect }: { fix: Fix | null
     <section className="kb-divert">
       <div className="kb-divert-row">
         {near
-          ? <button className="kb-near" onClick={() => onSelect(near.apt.custom ? 'CUSTOM' : near.apt.icao)}>
+          ? <button className="kb-near" onClick={() => onSelect(near.apt.icao)}>
               <span className="kb-lbl">Nearest saved</span>
               <strong className="mono">{near.apt.icao || 'Custom'}</strong>
               <span><strong className="mono">{near.nm.toFixed(1)}</strong> NM · <strong className="mono">{pad3(near.toBrg - mv)}°M</strong></span>
@@ -260,7 +260,7 @@ export function BackupCard() {
   };
   return (
     <details className="kb-card kb-drawer">
-      <summary><Icon name="download" size={20} /> Backup <span className="fine">custom airport, COM, squawk, notes</span></summary>
+      <summary><Icon name="download" size={20} /> Backup <span className="fine">added airports, COM, squawk, notes</span></summary>
       <p className="fine">Kneeboard settings are saved on this device only. Export a file to keep a copy or move them to another iPad or phone.</p>
       <div className="btn-row">
         <Button icon="download" onClick={exportNow}>Export</Button>

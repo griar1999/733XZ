@@ -190,6 +190,21 @@ export const AIRPORTS: KbAirport[] = [
       { text: 'Coastal marine layer — check the METAR before departing the valley.', level: 'caution' },
     ],
   },
+  {
+    icao: 'KVIS', name: 'Visalia Municipal', spoken: 'Visalia', lat: 36.3186, lon: -119.3928, elev: 293, tpa: 1300, magVar: 14,
+    towered: false,
+    runways: [
+      { id: '30', pattern: 'L', note: '6,562′ · calm-wind runway' },
+      { id: '12', pattern: 'L', note: '6,562′' },
+    ],
+    wx: { label: 'AWOS-3PT', mhz: '119.925', note: '559-651-2418' }, ctaf: '123.050',
+    approachName: 'Fresno Approach',
+    approach: [{ label: 'Approach / Clearance', mhz: '118.500' }],
+    hazards: [
+      { text: 'Departing Rwy 12: no downwind turn until reaching pattern altitude.', level: 'caution' },
+      { text: 'Pattern altitude not published — standard 1,000′ AGL (about 1,300′ MSL).', level: 'caution' },
+    ],
+  },
 ];
 
 // ---------- GPS math ----------

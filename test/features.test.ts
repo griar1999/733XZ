@@ -503,3 +503,24 @@ describe('More airports', () => {
     expect(calls.find((c) => c.id === 'pattern')!.text).toContain('entering right downwind runway 15, Delano');
   });
 });
+
+import { faaToAirport, magVarOf } from '../src/domain/faaAirport';
+describe('add airport from FAA data', () => {
+  it('maps an untowered field (array freqs)', () => {
+    const a = faaToAirport({ icaoId: 'KVIS', name: 'VISALIA MUNI', lat: 36.3187, lon: -119.393, elev: 89, magdec: '14E', tower: '-',
+      runways: [{ id: '12/30', dimension: '6562x150', surface: 'A', alignment: '125' }, { id: 'H1', dimension: '60x60' }],
+      freqs: [{ type: 'CTAF', freq: 123.05 }, { type: 'AWOS-3PT', freq: 119.925 }, { type: 'APCH/P', freq: 118.5 }] })!;
+    expect(a.icao).toBe('KVIS'); expect(a.name).toBe('Visalia Municipal'); expect(a.spoken).toBe('Visalia');
+    expect(a.elev).toBe(292); expect(a.tpa).toBe(1292); expect(a.magVar).toBe(14); expect(a.towered).toBe(false);
+    expect(a.runways.map((r) => r.id)).toEqual(['12', '30']); expect(a.runways.every((r) => r.pattern === 'L')).toBe(true);
+    expect(a.ctaf).toBe('123.050'); expect(a.wx.mhz).toBe('119.925'); expect(a.approach?.[0].mhz).toBe('118.500');
+  });
+  it('maps a towered field (string freqs) and pads runway ids', () => {
+    const a = faaToAirport({ icaoId: 'KXYZ', name: 'TEST FIELD', elev: 100, magdec: '3W', tower: 'T', runways: [{ id: '4L/22R', dimension: '5000x100' }],
+      freqs: 'LCL/P,118.1;GND/P,121.9;ATIS,127.25;UNICOM,122.95' })!;
+    expect(a.towered).toBe(true); expect(a.tower).toBe('118.100'); expect(a.ground).toBe('121.900'); expect(a.wx).toEqual({ label: 'ATIS', mhz: '127.250' });
+    expect(a.runways.map((r) => r.id)).toEqual(['04L', '22R']); expect(a.magVar).toBe(-3);
+    expect(a.freqs?.[0]).toEqual({ label: 'UNICOM', mhz: '122.950' });
+  });
+  it('rejects junk', () => { expect(faaToAirport({})).toBeNull(); expect(magVarOf(undefined)).toBe(13); });
+});
