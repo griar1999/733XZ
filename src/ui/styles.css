@@ -762,3 +762,23 @@ html, body { overscroll-behavior-y: none; }
 .kb-rwyrow .kb-rwys button small { font-size: .9rem; }
 .kb-rwyrow .kb-side { min-height: 56px; font-size: 1.15rem; padding: 0 18px; }
 .kb-rwynote { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--fg); }
+
+/* GPS bar chips */
+.kb-gps { align-items: center; }
+.kb-gps-btns { margin-left: auto; display: flex; gap: 6px; flex-wrap: nowrap; }
+.kb-chip { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-weight: 700; font-size: .85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.kb-chip.on { color: var(--fg); }
+.kb-chip.on::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.kb-chip-icon { padding: 0 10px; font-size: 1rem; }
+/* ATIS after altimeter */
+.kb-wx-sumrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.kb-wx-sumrow .kb-wx-sum { margin: 0; }
+.kb-wx-sumrow .kb-atis-sel { min-height: 40px; width: auto; flex: none; }
+/* phone: compact runway row */
+@media (max-width: 480px) {
+  .kb-rwyrow .kb-rwys button { min-height: 46px; min-width: 52px; font-size: 1.05rem; }
+  .kb-rwyrow .kb-rwys button small { font-size: .78rem; }
+  .kb-rwyrow .kb-side { min-height: 46px; font-size: .95rem; padding: 0 12px; }
+  .kb-rwynote { font-size: .95rem; }
+  .kb-chip { min-height: 34px; padding: 0 10px; font-size: .8rem; }
+}

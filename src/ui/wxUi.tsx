@@ -59,12 +59,12 @@ export function WxBlock({ entry, loading, err, onRefresh, aside }: { entry: WxEn
         {m?.cat && <span className={`kb-cat cat-${m.cat}`}>{m.cat}</span>}
         <strong>METAR</strong>
         {age !== null && <span className={`kb-wx-age ${age > 75 ? 'old' : ''}`}>{age < 60 ? `${age} min ago` : `${Math.floor(age / 60)} h ${age % 60} min ago`}</span>}
-        {aside && <span className="kb-wx-aside">{aside}</span>}
+        {aside && !m && <span className="kb-wx-aside">{aside}</span>}
         <button className="link small" onClick={onRefresh} disabled={loading}>{loading ? 'Updating…' : 'Refresh'}</button>
       </div>
       {m ? (
         <>
-          <p className="kb-wx-sum">{metarSummary(m)}</p>
+          <div className="kb-wx-sumrow"><p className="kb-wx-sum">{metarSummary(m)}</p>{aside}</div>
           {raw && <p className="kb-wx-raw mono">{m.raw}</p>}
           {entry!.taf.length > 0 && (
             <details className="kb-taf">
