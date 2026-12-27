@@ -6,7 +6,7 @@ import { reloadIfNewVersion } from '../services/buildMode';
 import { scrollToTop } from './scroll';
 
 export type Tab = 'home' | 'calendar' | 'bookings' | 'log' | 'more';
-export type MorePage = 'menu' | 'inspections' | 'aircraft' | 'activity' | 'statements' | 'settings' | 'access' | 'install' | 'demo' | 'plan';
+export type MorePage = 'menu' | 'kneeboard' | 'inspections' | 'aircraft' | 'activity' | 'statements' | 'settings' | 'access' | 'install' | 'demo' | 'plan';
 
 export type ModalState =
   | { kind: 'booking'; booking?: Booking; prefill?: { startUtc: string; endUtc: string } }

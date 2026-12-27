@@ -16,12 +16,14 @@ import { AccessScreen, AccountCard } from './live';
 import { InstallCard } from './appShell';
 import { ClearDataCard, RemoveMemberButton, StatementsScreen } from './statements';
 import { InspectionsScreen, useInspectionViews } from './inspections';
+import { Kneeboard } from './kneeboard';
 
 export function MoreScreen() {
   const { more, setMore, me, live } = useApp();
   const iv = useInspectionViews();
   const nOver = iv.filter((v) => v.due.status === 'overdue').length, nSoon = iv.filter((v) => v.due.status === 'soon').length;
   const inspSub = nOver ? `${nOver} overdue${nSoon ? `, ${nSoon} due soon` : ''}` : nSoon ? `${nSoon} due soon` : 'Last done and next due';
+  if (more === 'kneeboard') return <Sub title="Kneeboard"><Kneeboard /></Sub>;
   if (more === 'aircraft') return <Sub title="Aircraft status"><AircraftStatus /></Sub>;
   if (more === 'inspections') return <Sub title="Inspections"><InspectionsScreen /></Sub>;
   if (more === 'statements') return <Sub title="Monthly statements"><StatementsScreen /></Sub>;
@@ -32,6 +34,7 @@ export function MoreScreen() {
   if (!__LIVE__ && more === 'demo') return <Sub title="Demo tools">{demoPages.DemoTools && <demoPages.DemoTools />}</Sub>;
   if (!__LIVE__ && more === 'plan') return <Sub title="Production plan">{demoPages.Plan && <demoPages.Plan />}</Sub>;
   const items: { id: MorePage; icon: string; label: string; sub: string }[] = [
+    { id: 'kneeboard', icon: 'plane', label: 'Kneeboard', sub: 'Live GPS, frequencies and radio calls' },
     { id: 'inspections', icon: 'check', label: 'Inspections', sub: inspSub },
     { id: 'aircraft', icon: 'wrench', label: 'Aircraft status', sub: 'Restrictions, issues, maintenance' },
     { id: 'statements', icon: 'receipt', label: 'Monthly statements', sub: me.role === 'admin' ? 'Hours, rental and fuel by pilot' : 'Your hours, rental and fuel' },

@@ -330,3 +330,31 @@ describe('Inspection Complete', () => {
     await expect(api.recordInspection('m1', 'insp_elt', { date: '2026-10-10', tach: null, hobbs: (lr.hobbs ?? 0) + 900, notes: '' })).rejects.toThrow(/Hobbs/);
   });
 });
+
+import { AIRPORTS, bearing, buildCalls, cardinal, destination, distanceNm, phaseFor, spokenPosition } from '../src/domain/kneeboard';
+describe('Kneeboard', () => {
+  const bfl = AIRPORTS.find((a) => a.icao === 'KBFL')!, tsp = AIRPORTS.find((a) => a.icao === 'KTSP')!;
+  it('GPS math: distance, bearing, cardinal, phases', () => {
+    const p = destination(tsp.lat!, tsp.lon!, 315, 10);
+    expect(distanceNm(tsp.lat!, tsp.lon!, p.lat, p.lon)).toBeCloseTo(10, 2);
+    expect(cardinal(bearing(tsp.lat!, tsp.lon!, p.lat, p.lon))).toBe('NW');
+    expect(spokenPosition(10.3, 316)).toBe('10 miles northwest');
+    expect(spokenPosition(0.9, 90)).toBe('one mile east');
+    expect(distanceNm(bfl.lat!, bfl.lon!, tsp.lat!, tsp.lon!)).toBeGreaterThan(30);
+    expect([18, 10, 3, 0.5].map(phaseFor)).toEqual(['enroute', 'inbound', 'pattern', 'ground']);
+  });
+  it('non-towered calls use CTAF, runway and pattern side', () => {
+    const rw = tsp.runways.find((r) => r.id === '11')!;
+    const calls = buildCalls(tsp, { callsign: 'Skyhawk 733XZ', runway: rw, nm: 10, fromBrg: 315, altFt: 6520, atis: null });
+    const inb = calls.find((c) => c.id === 'inbound')!;
+    expect(inb.text).toBe('Tehachapi traffic, Skyhawk 733XZ, 10 miles northwest, 6,500, inbound for landing runway 11, Tehachapi.');
+    expect(inb.freq).toBe('123.000');
+    expect(calls.find((c) => c.id === 'pattern')!.text).toContain('entering right downwind runway 11');
+  });
+  it('towered calls include ATIS and right traffic on 30R', () => {
+    const calls = buildCalls(bfl, { callsign: 'Skyhawk 733XZ', runway: bfl.runways[0], nm: 9.6, fromBrg: 0, altFt: null, atis: 'Bravo' });
+    expect(calls.find((c) => c.id === 'inbound')!.text).toBe('Meadows Tower, Skyhawk 733XZ, 10 miles north, inbound for landing with information Bravo.');
+    expect(calls.find((c) => c.id === 'pattern')!.text).toBe('Skyhawk 733XZ, right downwind runway 30R.');
+    expect(calls.find((c) => c.id === 'clear')!.freq).toBe('121.700');
+  });
+});
