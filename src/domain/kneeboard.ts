@@ -311,3 +311,20 @@ export function maydayText(o: { facility: string; callsign: string; position: st
 
 /** A squawk code: four digits 0–7. */
 export const validSquawk = (s: string) => /^[0-7]{4}$/.test(s);
+
+// ---------- N733XZ numbers (from the owner's ForeFlight aircraft profile, Dec 2026) ----------
+export const N733XZ = {
+  type: '172N Superhawk (Penn Yan)', equipment: '/G', serial: '17268643',
+  bestGlideKias: 65, glideRatio: 9,
+  climb: { maxRateKias: 73, tas: 83, gph: 13, fpm: 600 },
+  cruise: { tas: 120, gph: 10, defaultAlt: 6500 },
+  descent: { kias: 112, tas: 115, gph: 7.5, fpm: 500 },
+  ceiling: 12000,
+  weights: { empty: 1577, emptyCg: 38.3, maxRamp: 2558, maxTakeoff: 2550, maxLanding: 2550, maxZeroFuel: 2550 },
+  fuel: { type: '100LL', usable: 40, taxi: 1.5, reserve: 7.5 },
+};
+
+/** Still-air glide distance in NM from a height above the ground. */
+export function glideNm(heightAglFt: number, ratio = N733XZ.glideRatio): number {
+  return Math.max(0, (heightAglFt * ratio) / 6076.12);
+}

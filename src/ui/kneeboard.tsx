@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from './context';
 import { Button, Icon } from './components';
 import { useStored } from './kbStore';
-import { DataAgeBanner, DivertBar, EngineFlow, DensityAltitudeTool, TodTool, Squawk, BackupCard, speak, canSpeak } from './kneeboardTools';
+import { AircraftNumbers, DataAgeBanner, DivertBar, EngineFlow, DensityAltitudeTool, TodTool, Squawk, BackupCard, speak, canSpeak } from './kneeboardTools';
 import {
   AIRPORTS, ATIS_LETTERS, bearing, blankCustom, buildCalls, cardinal, distanceNm, msToKt, mToFt,
   PHASE_LABEL, phaseFor, type Call, type KbAirport, type KbFreq, type Phase,
@@ -226,6 +226,7 @@ export function Kneeboard() {
         </section>
       )}
 
+      <AircraftNumbers />
       <EngineFlow />
       <TodTool apt={apt} fix={fix} nm={nav?.nm ?? null} />
       <DensityAltitudeTool apt={apt} />

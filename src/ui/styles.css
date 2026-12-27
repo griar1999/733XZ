@@ -445,6 +445,12 @@ html, body { overscroll-behavior-y: none; }
 .kb-out strong { font-size: 1.1rem; }
 .kb-da strong { font-size: 1.35rem; color: var(--accent); }
 .kb-todnow { font-weight: 700; } .kb-todnow.now { color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+.kb-glide { margin: 0; font-weight: 600; } .kb-glide.ok { color: var(--ok); } .kb-glide.no { color: var(--danger); }
+.kb-numbers { margin: 0; display: grid; gap: 0; }
+.kb-numbers > div { display: grid; grid-template-columns: 130px 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.kb-numbers > div:last-child { border-bottom: 0; }
+.kb-numbers dt { font-weight: 700; color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; }
+.kb-numbers dd { margin: 0; font-weight: 600; font-family: var(--f-mono); font-size: .95rem; }
 .kb-call-btns { display: flex; gap: 16px; align-items: center; }
 .kb-speak { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--muted); font-weight: 600; cursor: pointer; min-height: 36px; padding: 0; }
 .kb-tail { font-family: var(--f-display); font-weight: 800; font-size: 1.15rem; letter-spacing: .04em; color: var(--accent); align-self: center; margin-right: 4px; }

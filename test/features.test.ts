@@ -391,3 +391,13 @@ describe('Read aloud', () => {
     expect(radioSpeech('CTAF 123.000')).toBe('CTAF one two three point zero');
   });
 });
+
+import { glideNm, N733XZ } from '../src/domain/kneeboard';
+describe('N733XZ numbers', () => {
+  it('glide range at 9:1', () => {
+    expect(glideNm(6076.12)).toBeCloseTo(9, 5);
+    expect(glideNm(3000)).toBeCloseTo(4.44, 2);
+    expect(glideNm(-100)).toBe(0);
+    expect(N733XZ.weights.maxTakeoff - N733XZ.weights.empty).toBe(973);
+  });
+});
