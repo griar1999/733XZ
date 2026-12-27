@@ -99,7 +99,7 @@ export function DivertBar({ fix, custom, callsign, onSelect }: { fix: Fix | null
           : <span className="fine">Start GPS to see the nearest saved airport.</span>}
         <button className={`kb-mayday ${open ? 'on' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open}>MAYDAY · 121.5</button>
       </div>
-      {near && fix?.altFt != null && (() => {
+      {near && fix?.altFt != null && fix.altFt - near.apt.elev > 300 && (() => {
         const g = glideNm(fix.altFt - near.apt.elev);
         return <p className={`kb-glide ${g >= near.nm ? 'ok' : 'no'}`}>Glide about <strong className="mono">{g.toFixed(1)}</strong> NM at {N733XZ.bestGlideKias} KIAS ({N733XZ.glideRatio}:1, no wind) — {g >= near.nm ? `${near.apt.icao} is within reach` : `${near.apt.icao} is beyond glide`}</p>;
       })()}

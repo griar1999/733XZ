@@ -16,7 +16,7 @@
 /* Dark: picked in the app, or following the phone when set to Automatic. */
 :root[data-theme="dark"] {
   --bg: #141416; --surface: #1D1D20; --surface-2: #28282C; --line: #3A3A40; --fg: #F2F2F4; --muted: #A6A6AE;
-  --ink: #3A3A40; --ink-2: #5A5A62; --accent: #EC7A3C; --accent-hi: #F59156; --accent-soft: #33221A; --on-primary: #FFF4EC; --accent-btn: #9E4512;
+  --ink: #3A3A40; --ink-2: #5A5A62; --accent: #EC7A3C; --accent-hi: #F59156; --accent-soft: #33221A; --on-primary: #F3DCCB; --accent-btn: #5E3520;
   --ok: #5BD08A; --ok-bg: #12301F; --warn: #F5B83D; --warn-bg: #3A2D0F; --danger: #FF7A70; --danger-bg: #3D1714; --info-bg: #28282C;
   --ev-booking: #5A5A62; --ev-booking-fg: #FFFFFF; --ev-mine: #E8590C; --ev-mx-a: #3A2D0F; --ev-mx-b: #4A3812; --ev-mx-fg: #F5D9A0;
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.35);
@@ -25,7 +25,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
   --bg: #141416; --surface: #1D1D20; --surface-2: #28282C; --line: #3A3A40; --fg: #F2F2F4; --muted: #A6A6AE;
-  --ink: #3A3A40; --ink-2: #5A5A62; --accent: #EC7A3C; --accent-hi: #F59156; --accent-soft: #33221A; --on-primary: #FFF4EC; --accent-btn: #9E4512;
+  --ink: #3A3A40; --ink-2: #5A5A62; --accent: #EC7A3C; --accent-hi: #F59156; --accent-soft: #33221A; --on-primary: #F3DCCB; --accent-btn: #5E3520;
   --ok: #5BD08A; --ok-bg: #12301F; --warn: #F5B83D; --warn-bg: #3A2D0F; --danger: #FF7A70; --danger-bg: #3D1714; --info-bg: #28282C;
   --ev-booking: #5A5A62; --ev-booking-fg: #FFFFFF; --ev-mine: #E8590C; --ev-mx-a: #3A2D0F; --ev-mx-b: #4A3812; --ev-mx-fg: #F5D9A0;
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.35);
@@ -716,3 +716,10 @@ html, body { overscroll-behavior-y: none; }
 .kb-rwys button { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; min-height: 48px; }
 .kb-rwys small { font-size: .68rem; font-family: var(--f-mono); font-weight: 700; color: var(--ok); } .kb-rwys small.tail { color: var(--danger); }
 .kb-best { color: var(--accent); margin-left: 2px; font-size: .8rem; }
+
+/* dim cockpit controls */
+.btn.kb-on { background: var(--surface-2); border-color: var(--line); color: var(--fg); }
+.btn.kb-on::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 8px; flex: none; }
+.kb-sq { background: var(--surface-2); border-color: var(--line); }
+.kb-sq-code { color: var(--fg); }
+.kb-tabs button.live:not(.on) { border-color: var(--line); color: var(--fg); box-shadow: inset 0 -3px 0 var(--accent-btn); }
