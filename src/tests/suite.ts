@@ -209,6 +209,13 @@ export const tests: TestCase[] = [
     eq(parseHundredths('12.345', 'x').ok, false, 'rejects 3 decimals');
     eq(parseHundredths('-1', 'x').ok, false, 'rejects negative');
   } },
+  { area: 'Flight log', name: 'Admins can record a flight without a reservation; pilots cannot', run: async () => {
+    const { api } = setup();
+    const r = await api.submitFlight('m1', fi('', 'm3', ['2846.4', '2847.4'], ['2214.7', '2215.5']));
+    eq(r.record.bookingId, '', 'no reservation'); eq(r.record.pilotId, 'm3', 'admin chose the pilot');
+    await rejects(api.submitFlight('m2', fi('', 'm2', ['2847.4', '2848.0'], ['2215.5', '2216.0'])), 'validation', 'pilot needs a reservation');
+    await rejects(api.submitFlight('m1', fi('', 'nobody', ['2847.4', '2848.0'], ['2215.5', '2216.0'])), 'validation', 'unknown pilot');
+  } },
   { area: 'Flight log', name: 'Duplicate submissions are blocked', run: async () => {
     const { api } = setup();
     await api.returnAircraft('m1', 'b6', { note: '', fuelToppedOff: true });

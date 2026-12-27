@@ -17,8 +17,10 @@ export function FlightForm({ bookingId, afterReturn }: { bookingId?: string; aft
   const isAdmin = me.role === 'admin';
   const eligible = db.bookings.filter((b) => (b.status === 'checked_out' || b.status === 'completed') && (isAdmin || b.pilotId === me.id))
     .sort((a, b) => Date.parse(b.startUtc) - Date.parse(a.startUtc)).slice(0, 25);
-  const [bid, setBid] = useState(bookingId ?? eligible[0]?.id ?? '');
+  const [bid, setBid] = useState(bookingId ?? (isAdmin ? '' : eligible[0]?.id ?? ''));
   const booking = db.bookings.find((b) => b.id === bid);
+  const pilots = db.members.filter((m) => m.active).sort((a, b) => a.name.localeCompare(b.name));
+  const [pid, setPid] = useState(me.id);
   const last = lastReadings(db.flights);
   const [date, setDate] = useState(booking ? toLocalParts(booking.startUtc, tz).date : toLocalParts(now, tz).date);
   const [route, setRoute] = useState(booking?.destination && s.homeAirport ? `${s.homeAirport}–${booking.destination}–${s.homeAirport}` : '');
@@ -48,14 +50,14 @@ export function FlightForm({ bookingId, afterReturn }: { bookingId?: string; aft
       return r.value;
     };
     const input: FlightInput = {
-      bookingId: bid, pilotId: booking?.pilotId ?? me.id, flightDate: date, route, notes, submissionKey: subKey.current,
+      bookingId: bid, pilotId: booking?.pilotId ?? (isAdmin ? pid : me.id), flightDate: date, route, notes, submissionKey: subKey.current,
       hobbsStart: p(hs, 'Starting Hobbs', 'hobbsStart', s.hobbsEnabled), hobbsEnd: p(he, 'Ending Hobbs', 'hobbsEnd', s.hobbsEnabled),
       tachStart: p(ts, 'Starting tach', 'tachStart', s.tachEnabled), tachEnd: p(te, 'Ending tach', 'tachEnd', s.tachEnabled),
       fuelGallons: opt(gal, 'Fuel gallons', 'fuelGallons'), fuelCostCents: opt(cost, 'Fuel cost', 'fuelCostCents', true),
     };
     const v = validateFlight(input, db);
     return { input, errors: { ...v.errors, ...fe }, flags: v.flags };
-  }, [bid, date, route, hs, he, ts, te, gal, cost, notes, db]);
+  }, [bid, pid, date, route, hs, he, ts, te, gal, cost, notes, db]);
 
   const act = useAction(() => api.submitFlight(me.id, parsed.input));
   const submit = async (e: React.FormEvent) => {
@@ -77,13 +79,13 @@ export function FlightForm({ bookingId, afterReturn }: { bookingId?: string; aft
   const dt = parsed.input.tachStart !== null && parsed.input.tachEnd !== null && parsed.input.tachEnd >= parsed.input.tachStart ? parsed.input.tachEnd - parsed.input.tachStart : null;
   const billH = s.rateBasis === 'tach' ? dt ?? dh : dh ?? dt;
 
-  if (!eligible.length && !bookingId) {
+  if (!eligible.length && !bookingId && !isAdmin) {
     return <Modal title="Record flight" onClose={closeModal}><Banner tone="info" title="No flights to record">Flight records attach to a reservation that was checked out. Check out the aircraft on a reservation first.</Banner></Modal>;
   }
 
   if (saved) {
     return (
-      <Modal title="Flight record saved" onClose={closeModal} footer={<><Button variant="ghost" onClick={nextLeg} icon="plus">Add another leg</Button><Button variant="primary" onClick={() => openModal({ kind: 'bookingDetail', bookingId: bid })}>Done</Button></>}>
+      <Modal title="Flight record saved" onClose={closeModal} footer={<><Button variant="ghost" onClick={nextLeg} icon="plus">Add another leg</Button><Button variant="primary" onClick={() => (bid ? openModal({ kind: 'bookingDetail', bookingId: bid }) : closeModal())}>Done</Button></>}>
         {afterReturn && <ol className="steps"><li className="done">Return aircraft</li><li className="done">Flight record</li></ol>}
         <Banner tone="ok" title={saved.replayed ? 'This flight was already saved. No duplicate was created.' : 'Saved'}>
           <p className="mono">{s.hobbsEnabled && dh !== null ? `Hobbs ${fmtHundredths(dh)}` : ''}{s.tachEnabled && dt !== null ? ` · Tach ${fmtHundredths(dt)}` : ''}</p>
@@ -106,12 +108,17 @@ export function FlightForm({ bookingId, afterReturn }: { bookingId?: string; aft
         <p className="fine">Operational usage record for scheduling and cost sharing. It does not replace your pilot logbook or the aircraft logbooks. Hobbs, tach and logged flight time are different measurements.</p>
         <Field id="ff-booking" label="Reservation" error={err('bookingId')}>
           <select value={bid} onChange={(e) => setBid(e.target.value)} disabled={!!bookingId}>
+            {isAdmin && <option value="">No reservation</option>}
             {eligible.map((b) => <option key={b.id} value={b.id}>{pilotName(db, b.pilotId)} · {fmtRange(b.startUtc, b.endUtc, tz)}</option>)}
           </select>
         </Field>
         <div className="grid2">
           <Field id="ff-date" label="Flight date" error={err('flightDate')}><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-          <Field id="ff-pilot" label="Pilot"><input value={booking ? pilotName(db, booking.pilotId) : ''} readOnly /></Field>
+          <Field id="ff-pilot" label="Pilot" error={err('pilotId')}>
+            {!booking && isAdmin
+              ? <select value={pid} onChange={(e) => setPid(e.target.value)}>{pilots.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+              : <input value={booking ? pilotName(db, booking.pilotId) : ''} readOnly />}
+          </Field>
         </div>
         <Field id="ff-route" label="Route" error={err('route')}><input value={route} onChange={(e) => setRoute(e.target.value)} placeholder={s.homeAirport ? `${s.homeAirport}–KSBA–${s.homeAirport}` : 'e.g. KBFL–KSBA–KBFL'} autoComplete="off" /></Field>
         {s.hobbsEnabled && (

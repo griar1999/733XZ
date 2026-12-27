@@ -115,7 +115,8 @@ export function validateFlight(input: FlightInput, db: DbState, opts: { editingI
   const flags: string[] = [];
   if (!s.hobbsEnabled && !s.tachEnabled) errors.form = 'Both meters are turned off in aircraft settings. Turn one on to record usage.';
   const booking = db.bookings.find((b) => b.id === input.bookingId);
-  if (!booking) errors.bookingId = 'Choose the reservation this flight belongs to.';
+  if (!booking && input.bookingId) errors.bookingId = 'Choose the reservation this flight belongs to.';
+  if (!input.bookingId && !db.members.some((m) => m.id === input.pilotId)) errors.pilotId = 'Choose the pilot who flew.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.flightDate)) errors.flightDate = 'Enter the flight date.';
   if (!input.route.trim()) errors.route = 'Enter the route, like KBFL–KSBA–KBFL.';
 

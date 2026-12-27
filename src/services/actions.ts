@@ -169,17 +169,20 @@ export const ACTIONS: Record<string, ActionDef> = {
     const existing = db.flights.find((f) => f.submissionKey === input.submissionKey);
     if (existing) return { record: existing, flags: existing.flags, replayed: true };
     if (who.role !== 'admin' && input.pilotId !== who.id) throw new ApiError('forbidden', 'Pilots can only record their own flights.');
-    const b = booking(db, input.bookingId);
-    if (b.pilotId !== input.pilotId) throw new ApiError('validation', 'The pilot must match the reservation.', { fieldErrors: { pilotId: 'The pilot must match the reservation.' } });
-    if (b.status !== 'checked_out' && b.status !== 'completed') throw new ApiError('validation', 'Flights can only be recorded for a reservation that was checked out.', { fieldErrors: { bookingId: 'Choose a checked-out or completed reservation.' } });
+    const b = input.bookingId ? booking(db, input.bookingId) : null;
+    if (!b) {
+      if (who.role !== 'admin') throw new ApiError('validation', 'Choose the reservation this flight belongs to.', { fieldErrors: { bookingId: 'Choose the reservation this flight belongs to.' } });
+      if (!db.members.some((m) => m.id === input.pilotId)) throw new ApiError('validation', 'Choose the pilot who flew.', { fieldErrors: { pilotId: 'Choose the pilot who flew.' } });
+    } else if (b.pilotId !== input.pilotId) throw new ApiError('validation', 'The pilot must match the reservation.', { fieldErrors: { pilotId: 'The pilot must match the reservation.' } });
+    if (b && b.status !== 'checked_out' && b.status !== 'completed') throw new ApiError('validation', 'Flights can only be recorded for a reservation that was checked out.', { fieldErrors: { bookingId: 'Choose a checked-out or completed reservation.' } });
     const s = db.settings;
     const clean: FlightInput = { ...input, hobbsStart: s.hobbsEnabled ? input.hobbsStart : null, hobbsEnd: s.hobbsEnabled ? input.hobbsEnd : null, tachStart: s.tachEnabled ? input.tachStart : null, tachEnd: s.tachEnabled ? input.tachEnd : null };
     const v = validateFlight(clean, db);
     if (Object.keys(v.errors).length) throw new ApiError(v.errors.form?.includes('already recorded') ? 'duplicate' : 'validation', v.errors.form ?? Object.values(v.errors)[0], { fieldErrors: v.errors });
     const rec: FlightRecord = { id: newId('f'), ...clean, route: clean.route.trim(), notes: clean.notes.trim(), flags: v.flags, createdAt: iso(now), createdBy: actorId, revisions: [] };
     db.flights.push(rec);
-    if (b.status === 'completed') b.flightRecordNeeded = false;
-    audit(db, now, { actorId, action: 'flight.create', entityType: 'flight', entityId: rec.id, summary: `Recorded flight ${rec.route}${v.flags.length ? ` (${v.flags.length} flagged for review)` : ''}`, after: rec });
+    if (b?.status === 'completed') b.flightRecordNeeded = false;
+    audit(db, now, { actorId, action: 'flight.create', entityType: 'flight', entityId: rec.id, summary: `Recorded flight ${rec.route}${b ? '' : ' (no reservation, by admin)'}${v.flags.length ? ` (${v.flags.length} flagged for review)` : ''}`, after: rec });
     return { record: rec, flags: v.flags, replayed: false };
   }),
 
