@@ -108,6 +108,7 @@ export function Kneeboard() {
   const [showCustom, setShowCustom] = useState(false);
   const [view, setView] = useStored<'calls' | 'airports' | 'tools'>('view', 'calls');
   const [aptTab, setAptTab] = useStored<'dep' | 'arr'>('aptTab', 'dep');
+  const [legOpen, setLegOpen] = useStored<boolean>('legOpen', true);
   const [dark, setDark] = useState(isDark());
   useEffect(() => { const f = () => setDark(isDark()); window.addEventListener('theme-change', f); return () => window.removeEventListener('theme-change', f); }, []);
 
@@ -296,8 +297,8 @@ export function Kneeboard() {
       </>)}
       {view === 'airports' && (<>
       {/* leg */}
-      <section className="kb-card">
-        <h3>Flight leg</h3>
+      <details className="kb-card kb-drawer kb-legcard" open={legOpen} onToggle={(e) => setLegOpen((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary><strong>Flight leg</strong> <span className="fine mono">{from.icao} → {to.icao} · {callType} {tail}</span></summary>
         <div className="kb-leg">
           <label className="kb-legsel">From<select value={fromId} onChange={(e) => setFromId(e.target.value)}>
             {AIRPORTS.map((a) => <option key={a.icao} value={a.icao}>{a.icao} — {a.name}</option>)}<option value="CUSTOM">{custom.icao || 'Custom airport'}</option></select></label>
@@ -317,7 +318,7 @@ export function Kneeboard() {
             {'Notification' in window && Notification.permission !== 'granted' && <button className="link small" onClick={askNotify}>Allow notifications</button>}
           </div>
         )}
-      </section>
+      </details>
       {showCustom && <CustomForm value={custom} onChange={setCustom} />}
 
       <div className="kb-apttabs" role="tablist" aria-label="Airport">
@@ -381,7 +382,6 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
         <strong>{apt.icao}</strong> <span className="fine">{apt.name} · {apt.elev.toLocaleString()}′ · TPA {apt.tpa.toLocaleString()}′ · {apt.towered ? 'Towered' : 'Non-towered'}</span>
       </summary>
       {apt.towerHours && <p className="fine">{apt.towerHours}</p>}
-      <WxBlock entry={wx} loading={wxLoading} err={wxErr} onRefresh={onWx} />
       <div className="kb-row">
         <span className="kb-lbl">Runway</span>
         <div className="segmented kb-rwys" role="group" aria-label={`${label} runway`}>
@@ -425,6 +425,7 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
           </span>
         </div>
       </div>)}
+      <WxBlock entry={wx} loading={wxLoading} err={wxErr} onRefresh={onWx} />
       {apt.hazards.length > 0 && <ul className="kb-haz">{apt.hazards.map((h, i) => <li key={i} className={h.level}><Icon name="alert" size={18} /> {h.text}</li>)}</ul>}
     </details>
   );
