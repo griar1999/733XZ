@@ -8,7 +8,7 @@ export interface KbFreq { label: string; mhz: string; note?: string }
 export interface KbAirport {
   icao: string;
   name: string;
-  spoken: string;          // how the field is named on the radio ("Tehachapi", "Meadows")
+  spoken: string;          // how the field is named on the radio ("Tehachapi", "Bakersfield")
   lat: number | null;
   lon: number | null;
   elev: number;            // ft MSL
@@ -30,7 +30,7 @@ export interface KbAirport {
 
 export const AIRPORTS: KbAirport[] = [
   {
-    icao: 'KBFL', name: 'Meadows Field', spoken: 'Meadows', lat: 35.4336, lon: -119.0568, elev: 510, tpa: 1500, magVar: 14,
+    icao: 'KBFL', name: 'Meadows Field', spoken: 'Bakersfield', lat: 35.4336, lon: -119.0568, elev: 510, tpa: 1500, magVar: 14,
     towered: true, towerHours: '0600–2300 local. Closed: CTAF 118.1, Rwy 12R/30L closed.',
     runways: [
       { id: '30R', pattern: 'R', note: '10,849′ · calm-wind runway' },
@@ -423,17 +423,20 @@ export type Tab = 'depart' | 'enroute' | 'arrival' | 'pattern';
 export const TAB_LABEL: Record<Tab, string> = { depart: '1. Departure / Taxi', enroute: '2. En route / FF', arrival: '3. Arrival / Inbound', pattern: '4. Pattern / Landing' };
 export interface LegCall extends Call { tab: Tab; airport: string }
 
+/** After takeoff the same radar facility answers as "Departure": "Bakersfield Approach" → "Bakersfield Departure". */
+export const departureName = (a: KbAirport): string => (a.approachName ? a.approachName.replace(/Approach$/, 'Departure') : '');
+
 /** Departure calls at `from`, flight following, and arrival calls at `to`, with live position relative to each. */
 export function buildLegCalls(from: KbAirport, to: KbAirport, cFrom: CallCtx, cTo: CallCtx): LegCall[] {
-  const dep = buildCalls(from, { ...cFrom, destination: to.spoken || to.icao });
+  const dep = buildCalls({ ...from, approachName: departureName(from) || from.approachName }, { ...cFrom, destination: to.spoken || to.icao });
   const arr = buildCalls(to, cTo);
   const out: LegCall[] = [];
   out.push({ id: 'dwx', phase: 'depart', tab: 'depart', airport: from.icao, title: `Departure weather (${from.wx.label})`, to: from.wx.label, freq: from.wx.mhz,
     text: `Listen to ${from.spoken} ${from.wx.label} on ${from.wx.mhz}${from.wx.note ? ` (phone ${from.wx.note})` : ''}. Note wind, altimeter${from.towered ? ' and the ATIS letter' : ''}, then pick the runway.`,
     tip: `Field ${from.elev.toLocaleString()}′. Check density altitude below.` });
   for (const c of dep) if (c.phase === 'depart') out.push({ ...c, tab: 'depart', airport: from.icao });
-  if (from.towered) out.push({ id: 'handoff', phase: 'depart', tab: 'depart', airport: from.icao, title: 'Leaving Class D', to: from.approachName || `${from.spoken} Tower`, freq: from.approach?.[0]?.mhz || from.tower,
-    text: `Expect "frequency change approved" from ${from.spoken} Tower about 4–5 miles out. Then call ${from.approachName || 'approach'} for flight following.` });
+  if (from.towered) out.push({ id: 'handoff', phase: 'depart', tab: 'depart', airport: from.icao, title: 'Leaving Class D', to: departureName(from) || `${from.spoken} Tower`, freq: from.approach?.[0]?.mhz || from.tower,
+    text: `Expect "frequency change approved" from ${from.spoken} Tower as you leave the upwind. Then call ${departureName(from) || 'departure'} for flight following.` });
   for (const c of dep) if (c.phase === 'ff') out.push({ ...c, id: 'd' + c.id, tab: 'enroute', airport: from.icao });
   for (const c of arr) {
     if (c.id === 'wx') out.push({ ...c, id: 'awx', title: `${to.icao} weather (${to.wx.label})`, tab: 'arrival', airport: to.icao });
@@ -459,7 +462,7 @@ export interface Trigger { id: string; callId: string; side: 'from' | 'to'; when
 export function legTriggers(from: KbAirport): Trigger[] {
   return [
     { id: 'taxi', callId: 'taxi', side: 'from', when: (f, _t, gs) => f <= 0.6 && gs !== null && gs < 25 },
-    { id: 'leave', callId: from.towered ? 'handoff' : 'leave', side: 'from', when: (f) => f >= 2.5 },
+    { id: 'leave', callId: from.towered ? 'handoff' : 'leave', side: 'from', when: (f) => f >= (from.towered ? 1.5 : 2.5) },
     { id: 'ff', callId: 'dff1', side: 'from', when: (f, t) => f >= 6 && t > 20 },
     { id: 'awx', callId: 'awx', side: 'to', when: (_f, t) => t <= 20 },
     { id: 'inbound', callId: 'inbound', side: 'to', when: (_f, t) => t <= 10 },
@@ -484,13 +487,14 @@ export function nextTrigger(trs: Trigger[], done: string[], dFrom: number, dTo: 
 export function comPresets(stage: Stage | null, from: KbAirport, to: KbAirport): { c1a: string; c1s: string; c2a: string; c2s: string; l1a: string; l1s: string; l2a: string; l2s: string } {
   const ap = (a: KbAirport) => a.approach?.[0]?.mhz ?? '';
   const apName = (a: KbAirport) => (a.approachName ? a.approachName.replace(' Approach', ' App') : 'Approach');
+  const depName = (a: KbAirport) => (a.approachName ? a.approachName.replace(' Approach', ' Dep') : 'Departure');
   if (!stage || stage === 'depart') {
     return from.towered
       ? { c1a: from.ground ?? '', l1a: `${from.icao} Ground`, c1s: from.tower ?? '', l1s: `${from.icao} Tower`, c2a: from.wx.mhz, l2a: `${from.icao} ${from.wx.label}`, c2s: '121.500', l2s: 'Guard' }
-      : { c1a: from.ctaf ?? '', l1a: `${from.icao} CTAF`, c1s: ap(from), l1s: apName(from), c2a: from.wx.mhz, l2a: `${from.icao} ${from.wx.label}`, c2s: '121.500', l2s: 'Guard' };
+      : { c1a: from.ctaf ?? '', l1a: `${from.icao} CTAF`, c1s: ap(from), l1s: depName(from), c2a: from.wx.mhz, l2a: `${from.icao} ${from.wx.label}`, c2s: '121.500', l2s: 'Guard' };
   }
   if (stage === 'enroute') {
-    const c1a = ap(from) || ap(to), l1a = ap(from) ? apName(from) : apName(to);
+    const c1a = ap(from) || ap(to), l1a = ap(from) ? depName(from) : apName(to);
     // next frequency you'll need: the destination's approach, or its CTAF/tower if it's the same approach
     const same = ap(to) === c1a;
     const c1s = same ? ((to.towered ? to.tower : to.ctaf) ?? '') : ap(to);

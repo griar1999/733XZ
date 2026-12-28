@@ -353,7 +353,7 @@ describe('Kneeboard', () => {
   });
   it('towered calls include ATIS and right traffic on 30R', () => {
     const calls = buildCalls(bfl, { callsign: 'Skyhawk 733XZ', runway: bfl.runways[0], nm: 9.6, fromBrg: 0, altFt: null, atis: 'Bravo' });
-    expect(calls.find((c) => c.id === 'inbound')!.text).toBe('Meadows Tower, Skyhawk 733XZ, 10 miles north, inbound for landing with information Bravo.');
+    expect(calls.find((c) => c.id === 'inbound')!.text).toBe('Bakersfield Tower, Skyhawk 733XZ, 10 miles north, inbound for landing with information Bravo.');
     expect(calls.find((c) => c.id === 'pattern')!.text).toBe('Skyhawk 733XZ, right downwind runway 30R.');
     expect(calls.find((c) => c.id === 'clear')!.freq).toBe('121.700');
   });
@@ -525,4 +525,18 @@ describe('add airport from FAA data', () => {
     expect(a.freqs?.[0]).toEqual({ label: 'UNICOM', mhz: '122.950' });
   });
   it('rejects junk', () => { expect(faaToAirport({})).toBeNull(); expect(magVarOf(undefined)).toBe(13); });
+});
+
+import { buildLegCalls as _blc, AIRPORTS as _A, departureName } from '../src/domain/kneeboard';
+describe('departure naming', () => {
+  it('uses Bakersfield Tower and Departure after takeoff', () => {
+    const bfl = _A.find((a) => a.icao === 'KBFL')!, tsp = _A.find((a) => a.icao === 'KTSP')!;
+    expect(departureName(bfl)).toBe('Bakersfield Departure');
+    const ctx = { callsign: 'Skyhawk 733XZ', runway: bfl.runways[0], atis: null, posFrom: null } as never;
+    const calls = _blc(bfl, tsp, ctx, ctx);
+    const h = calls.find((c) => c.id === 'handoff')!;
+    expect(h.to).toBe('Bakersfield Departure'); expect(h.text).toContain('Bakersfield Tower as you leave the upwind');
+    expect(calls.find((c) => c.id === 'dff1')!.text.startsWith('Bakersfield Departure')).toBe(true);
+    expect(calls.find((c) => c.id === 'inbound')!.to).not.toContain('Departure');
+  });
 });

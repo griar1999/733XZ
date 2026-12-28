@@ -273,8 +273,11 @@ export function Kneeboard() {
             <strong>{prompt.call.title}</strong>
             <button className="kb-x" aria-label="Dismiss" onClick={() => setPrompt(null)}>×</button>
           </div>
+          <div className="kb-prompt-freq">
+            <span className="kb-prompt-to">{prompt.call.to}</span>
+            {prompt.call.freq && <span className="kb-prompt-mhz mono">{prompt.call.freq}</span>}
+          </div>
           <p className="kb-prompt-where mono">{prompt.where}</p>
-          <p className="kb-prompt-to">{prompt.call.to}{prompt.call.freq ? <> · <span className="mono">{prompt.call.freq}</span></> : null}</p>
           <p className="kb-script">{prompt.call.text}</p>
           <div className="btn-row">
             {prompt.call.freq && <Button variant="primary" onClick={() => { setCom({ ...com, c1a: prompt.call.freq!, l1a: prompt.call.to, c1s: com.c1a, l1s: com.l1a }); toast(`COM1 → ${prompt.call.freq}`); }}>Tune COM1</Button>}
