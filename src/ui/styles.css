@@ -1037,3 +1037,5 @@ html, body { overscroll-behavior-y: none; }
 .log-card-nums { display: flex; gap: 14px; align-items: center; font-weight: 700; }
 @media (max-width: 720px) { .log-cards { display: grid; } .log-table-wrap { display: none; } }
 .dday-head .today-tag { margin-left: 8px; }
+.req-edit { display: grid; place-items: center; width: 34px; height: 34px; margin: -6px -6px -6px 0; border: 0; border-radius: 10px; background: transparent; color: var(--accent); cursor: pointer; }
+.req-edit:hover, .req-edit:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); }

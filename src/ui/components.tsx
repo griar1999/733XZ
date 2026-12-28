@@ -9,6 +9,7 @@ const paths: Record<string, string> = {
   log: 'M5 4h11l3 3v13H5zM9 10h6M9 14h6M9 18h3',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   plus: 'M12 5v14M5 12h14',
+  pencil: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4',
   close: 'M6 6l12 12M18 6 6 18',
   key: 'M14.5 9.5a4 4 0 1 1-1.2-2.8M13.5 10.5 20 17v3h-3v-2h-2v-2h-2',
   alert: 'M12 4 2.8 19.5h18.4zM12 10v4.5M12 17.2h.01',

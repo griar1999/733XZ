@@ -98,6 +98,7 @@ export function Home() {
 
   return (
     <div className="screen home">
+      <PilotRequirements />
       <AircraftHero compact />
 
       {/* Your next flight */}
@@ -159,7 +160,6 @@ export function Home() {
         <Button size="lg" icon="alert" onClick={() => openModal({ kind: 'issue' })}>Report issue</Button>
       </div>
 
-      <PilotRequirements />
 
       {recordsNeeded.length > 0 && (
         <Banner tone="warn" title={`Flight record${recordsNeeded.length > 1 ? 's' : ''} needed`} icon="log">
@@ -348,7 +348,7 @@ function PilotRequirements() {
       <div className="req-head">
         <Icon name="alert" size={20} />
         <h2 id="req-h">Note to pilots</h2>
-        {me.role === 'admin' && <button className="link" onClick={() => { setTab('more'); setMore('settings'); }}>Edit</button>}
+        {me.role === 'admin' && <button className="req-edit" aria-label="Edit note to pilots" title="Edit" onClick={() => { setTab('more'); setMore('settings'); }}><Icon name="pencil" size={18} /></button>}
       </div>
       <ul className="req-list">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
     </section>
