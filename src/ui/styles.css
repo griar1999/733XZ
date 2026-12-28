@@ -1039,3 +1039,18 @@ html, body { overscroll-behavior-y: none; }
 .dday-head .today-tag { margin-left: 8px; }
 .req-edit { display: grid; place-items: center; width: 34px; height: 34px; margin: -6px -6px -6px 0; border: 0; border-radius: 10px; background: transparent; color: var(--accent); cursor: pointer; }
 .req-edit:hover, .req-edit:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+/* health tiles tucked inside the next-flight card */
+.next-flight .nf-foot { display: flex; align-items: stretch; gap: 8px; margin-top: 10px; }
+.next-flight .nf-foot > .btn { margin-top: 0; flex: none; align-self: stretch; height: auto; min-height: 0; }
+.next-flight .health { flex: 1; min-width: 0; gap: 6px; }
+.next-flight .hcard { padding: 7px 9px; border-radius: 12px; gap: 1px; background: var(--bg); }
+.next-flight .hcard .eyebrow { font-size: .6rem; letter-spacing: .08em; margin: 0; }
+.next-flight .hcard-main { font-size: .84rem; gap: 5px; min-width: 0; }
+.next-flight .hcard-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.next-flight .hcard-main .hdot { flex: none; width: 7px; height: 7px; }
+.next-flight .hcard-sub { font-size: .7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-flight .nf-foot > .btn { padding-inline: 14px; }
+.next-flight .hcard-main { align-items: flex-start; line-height: 1.2; }
+.next-flight .hcard-main .hdot { margin-top: 5px; }
+.next-flight .hcard-main b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.next-flight .hcard .eyebrow { white-space: nowrap; }

@@ -96,6 +96,26 @@ export function Home() {
   const daysAway = (iso: string) => { const d = Math.round((Date.parse(iso) - now) / 864e5); return d <= 0 ? (Date.parse(iso) <= now ? 'now' : 'today') : d === 1 ? 'tomorrow' : `in ${d} days`; };
   const canRecord = me.role === 'admin' || recordsNeeded.length > 0;
 
+  const healthEl = (
+<div className="health">
+        <button className={`hcard tone-${health.tone}`} onClick={() => { setTab('more'); setMore('aircraft'); }}>
+          <span className="eyebrow">Aircraft</span>
+          <span className="hcard-main"><i className="hdot" /><b>{health.label}</b></span>
+          {restrictions.length > 0 && <span className="hcard-sub strong" title={restrictions.map((r) => r.reason).join(" · ")}>{restrictions.slice().sort((x, y) => (x.level === 'grounded' ? 0 : 1) - (y.level === 'grounded' ? 0 : 1)).map((r) => r.reason).join(' · ')}</span>}
+          {(last.hobbs !== null || last.tach !== null) && <span className="hcard-sub">{db.settings.hobbsEnabled ? `Hobbs ${fmtHundredths(last.hobbs)}` : ''}{db.settings.hobbsEnabled && db.settings.tachEnabled ? ' · ' : ''}{db.settings.tachEnabled ? `Tach ${fmtHundredths(last.tach)}` : ''}</span>}
+          {sched.tone !== 'ok' && <span className="hcard-sub">{sched.label}: {sched.detail}</span>}
+        </button>
+        <button className={`hcard tone-${nextInsp ? (nextInsp.due.status === 'overdue' ? 'danger' : nextInsp.due.status === 'soon' ? 'warn' : 'ok') : 'neutral'}`} onClick={() => { setTab('more'); setMore('inspections'); }}>
+          <span className="eyebrow">Inspection</span>
+          {nextInsp ? (<>
+            <span className="hcard-main" title={nextInsp.insp.name}><i className="hdot" /><b>{nextInsp.insp.name.replace(' Inspection', '').replace(' System', '')}</b></span>
+            <span className="hcard-sub">{leftText(nextInsp)}</span>
+          </>) : <span className="hcard-main">{unsetN && me.role === 'admin' ? 'Not set up' : 'Nothing due'}</span>}
+          {inspOver.length > 1 && <span className="hcard-sub strong">{inspOver.length} overdue</span>}
+        </button>
+      </div>
+  );
+
   return (
     <div className="screen home">
       <PilotRequirements />
@@ -107,43 +127,25 @@ export function Home() {
           <p className="eyebrow">You have the aircraft</p>
           <p className="nf-when">Due back {fmtDateTime(myOut.endUtc, tz)}</p>
           {isOverdue(myOut, now) && <p className="nf-sub danger">Overdue — return it or extend the reservation.</p>}
-          <Button variant="primary" size="lg" icon="key" onClick={coAction}>Return aircraft</Button>
+          <div className="nf-foot"><Button variant="primary" size="lg" icon="key" onClick={coAction}>Return</Button>{healthEl}</div>
         </>) : mineNext ? (<>
           <p className="eyebrow">Your next flight · {daysAway(mineNext.startUtc)}</p>
           <p className="nf-when">{fmtDate(mineNext.startUtc, tz)} · {fmtTime(mineNext.startUtc, tz)} – {fmtTime(mineNext.endUtc, tz)}</p>
           {mineNext.destination && <p className="nf-sub">→ {mineNext.destination}</p>}
-          <div className="btn-row">
+          <div className="nf-foot">
             {Date.parse(mineNext.startUtc) - now < 12 * 3600e3
               ? <GatedButton variant="primary" size="lg" icon="key" reason={coReason} onClick={coAction}>Check out</GatedButton>
               : <Button size="lg" onClick={() => openModal({ kind: 'bookingDetail', bookingId: mineNext.id })}>Details</Button>}
+            {healthEl}
           </div>
         </>) : (<>
           <p className="eyebrow">Your next flight</p>
           <p className="nf-when">Nothing booked</p>
-          <Button variant="primary" size="lg" icon="plus" onClick={() => openModal({ kind: 'booking' })}>Book the aircraft</Button>
+          <div className="nf-foot"><Button variant="primary" size="lg" icon="plus" onClick={() => openModal({ kind: 'booking' })}>Book</Button>{healthEl}</div>
         </>)}
       </section>
 
       {overdue && out && out.pilotId !== me.id && <Banner tone="danger" title="Aircraft overdue">{pilotName(db, out.pilotId)}'s reservation ended {fmtDateTime(out.endUtc, tz)}. It stays checked out until returned. <button className="link" onClick={() => openModal({ kind: 'bookingDetail', bookingId: out.id })}>Open reservation</button></Banner>}
-
-      {/* Aircraft health + next inspection */}
-      <div className="health">
-        <button className={`hcard tone-${health.tone}`} onClick={() => { setTab('more'); setMore('aircraft'); }}>
-          <span className="eyebrow">Aircraft</span>
-          <span className="hcard-main"><i className="hdot" />{health.label}</span>
-          {restrictions.length > 0 && <span className="hcard-sub strong">{restrictions.slice().sort((x, y) => (x.level === 'grounded' ? 0 : 1) - (y.level === 'grounded' ? 0 : 1)).map((r) => r.reason).join(' · ')}</span>}
-          {(last.hobbs !== null || last.tach !== null) && <span className="hcard-sub">{db.settings.hobbsEnabled ? `Hobbs ${fmtHundredths(last.hobbs)}` : ''}{db.settings.hobbsEnabled && db.settings.tachEnabled ? ' · ' : ''}{db.settings.tachEnabled ? `Tach ${fmtHundredths(last.tach)}` : ''}</span>}
-          {sched.tone !== 'ok' && <span className="hcard-sub">{sched.label}: {sched.detail}</span>}
-        </button>
-        <button className={`hcard tone-${nextInsp ? (nextInsp.due.status === 'overdue' ? 'danger' : nextInsp.due.status === 'soon' ? 'warn' : 'ok') : 'neutral'}`} onClick={() => { setTab('more'); setMore('inspections'); }}>
-          <span className="eyebrow">Next inspection</span>
-          {nextInsp ? (<>
-            <span className="hcard-main"><i className="hdot" />{nextInsp.insp.name.replace(' Inspection', '')}</span>
-            <span className="hcard-sub">{leftText(nextInsp)}</span>
-          </>) : <span className="hcard-main">{unsetN && me.role === 'admin' ? 'Not set up' : 'Nothing due'}</span>}
-          {inspOver.length > 1 && <span className="hcard-sub strong">{inspOver.length} overdue</span>}
-        </button>
-      </div>
 
       {/* Today */}
       <section className="today-card" aria-label="Today">
