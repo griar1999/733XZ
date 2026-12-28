@@ -3,13 +3,14 @@ import React, { useMemo, useState } from 'react';
 import { useApp } from './context';
 import { Avatar, Banner, Button, Empty, GatedButton, Icon, Pill, Section, Segmented, StatusPill } from './components';
 import { activeRestrictions, aircraftOut, charges, checkOutBlocker, isOverdue, lastReadings, overlaps, sumMeter } from '../domain/rules';
-import { fmtDateTime, fmtRange, fmtTime, toLocalParts, addDays, fmtDate } from '../domain/time';
+import { fmtDateTime, fmtRange, fmtTime, toLocalParts, addDays, fmtDate, localToUtc } from '../domain/time';
 import { fmtHundredths, fmtMoney } from '../domain/decimal';
 import type { Booking, FlightRecord } from '../domain/types';
 import { pilotName } from './bookingViews';
 import { issueStatusLabel, urgencyTone } from './recordViews';
 import { InstallCard, PushToggle } from './appShell';
-import { InspectionsSummary, useInspectionViews } from './inspections';
+import { useInspectionViews, sortViews, leftText } from './inspections';
+import { DayBar, daySummary, eventsOnDay, useEvents } from './calendar';
 
 export function AircraftHero({ compact }: { compact?: boolean }) {
   const { db } = useApp();
@@ -83,52 +84,86 @@ export function Home() {
   else if (current) sched = { tone: 'info', label: 'Reserved now', detail: `${pilotName(db, current.pilotId)} until ${fmtTime(current.endUtc, tz)} (not yet checked out).` };
   else sched = { tone: 'ok', label: 'Not reserved right now', detail: nextAny ? `Next: ${fmtDate(nextAny.startUtc, tz)}, ${fmtTime(nextAny.startUtc, tz)}` : 'No upcoming reservations.' };
 
+  const views = sortViews(useInspectionViews());
+  const nextInsp = views.find((v) => v.due.status !== 'unset' && v.due.status !== 'no-meter') ?? null;
+  const unsetN = views.filter((v) => v.due.status === 'unset').length;
+  const todayDate = toLocalParts(now, tz).date;
+  const ev = useEvents(false);
+  const todayEv = eventsOnDay(ev, todayDate, tz);
+  const health = grounded ? { tone: 'danger', label: 'Grounded' } : restrictions.length ? { tone: 'warn', label: `${restrictions.length} restriction${restrictions.length > 1 ? 's' : ''}` }
+    : openIssues.length ? { tone: 'warn', label: `${openIssues.length} open issue${openIssues.length > 1 ? 's' : ''}` } : { tone: 'ok', label: 'No restrictions' };
+  const mineNext = myOut ?? myEligible ?? null;
+  const daysAway = (iso: string) => { const d = Math.round((Date.parse(iso) - now) / 864e5); return d <= 0 ? (Date.parse(iso) <= now ? 'now' : 'today') : d === 1 ? 'tomorrow' : `in ${d} days`; };
+  const canRecord = me.role === 'admin' || recordsNeeded.length > 0;
+
   return (
     <div className="screen home">
-      <div className="home-top">
-        <AircraftHero />
-        <div className="status-pair">
-          <div className={`status-tile tone-${sched.tone}`}>
-            <p className="eyebrow">Schedule</p>
-            <p className="status-label">{sched.label}</p>
-            <p className="status-detail">{sched.detail}</p>
+      <AircraftHero compact />
+
+      {/* Your next flight */}
+      <section className={`next-flight ${myOut ? 'out' : mineNext ? '' : 'none'}`} aria-label="Your next flight">
+        {myOut ? (<>
+          <p className="eyebrow">You have the aircraft</p>
+          <p className="nf-when">Due back {fmtDateTime(myOut.endUtc, tz)}</p>
+          {isOverdue(myOut, now) && <p className="nf-sub danger">Overdue — return it or extend the reservation.</p>}
+          <Button variant="primary" size="lg" icon="key" onClick={coAction}>Return aircraft</Button>
+        </>) : mineNext ? (<>
+          <p className="eyebrow">Your next flight · {daysAway(mineNext.startUtc)}</p>
+          <p className="nf-when">{fmtDate(mineNext.startUtc, tz)} · {fmtTime(mineNext.startUtc, tz)} – {fmtTime(mineNext.endUtc, tz)}</p>
+          {mineNext.destination && <p className="nf-sub">→ {mineNext.destination}</p>}
+          <div className="btn-row">
+            {Date.parse(mineNext.startUtc) - now < 12 * 3600e3
+              ? <GatedButton variant="primary" size="lg" icon="key" reason={coReason} onClick={coAction}>Check out</GatedButton>
+              : <Button size="lg" onClick={() => openModal({ kind: 'bookingDetail', bookingId: mineNext.id })}>Details</Button>}
           </div>
-          <div className={`status-tile tone-${grounded || inspOver.length ? 'danger' : restrictions.length ? 'warn' : 'neutral'}`}>
-            <p className="eyebrow">Operational restrictions</p>
-            <p className="status-label">{grounded ? 'Grounded' : restrictions.length ? 'Caution' : inspOver.length ? 'Inspection overdue' : 'None recorded'}</p>
-            {restrictions.length > 0 && (
-              <ul className="restrict-list">
-                {restrictions.slice().sort((a, b) => (a.level === 'grounded' ? 0 : 1) - (b.level === 'grounded' ? 0 : 1)).map((r) => (
-                  <li key={r.id} className={r.level}><strong>{r.reason}</strong></li>
-                ))}
-              </ul>
-            )}
-            {inspOver.length > 0 && <p className="status-detail insp-over-line"><strong>Overdue: {inspOver.map((v) => v.insp.name).join(', ')}</strong></p>}
-            {grounded && <p className="status-detail">Check-out is blocked until an admin clears it.</p>}
-          </div>
-        </div>
+        </>) : (<>
+          <p className="eyebrow">Your next flight</p>
+          <p className="nf-when">Nothing booked</p>
+          <Button variant="primary" size="lg" icon="plus" onClick={() => openModal({ kind: 'booking' })}>Book the aircraft</Button>
+        </>)}
+      </section>
+
+      {overdue && out && out.pilotId !== me.id && <Banner tone="danger" title="Aircraft overdue">{pilotName(db, out.pilotId)}'s reservation ended {fmtDateTime(out.endUtc, tz)}. It stays checked out until returned. <button className="link" onClick={() => openModal({ kind: 'bookingDetail', bookingId: out.id })}>Open reservation</button></Banner>}
+
+      {/* Aircraft health + next inspection */}
+      <div className="health">
+        <button className={`hcard tone-${health.tone}`} onClick={() => { setTab('more'); setMore('aircraft'); }}>
+          <span className="eyebrow">Aircraft</span>
+          <span className="hcard-main"><i className="hdot" />{health.label}</span>
+          {restrictions.length > 0 && <span className="hcard-sub strong">{restrictions.slice().sort((x, y) => (x.level === 'grounded' ? 0 : 1) - (y.level === 'grounded' ? 0 : 1)).map((r) => r.reason).join(' · ')}</span>}
+          {(last.hobbs !== null || last.tach !== null) && <span className="hcard-sub">{db.settings.hobbsEnabled ? `Hobbs ${fmtHundredths(last.hobbs)}` : ''}{db.settings.hobbsEnabled && db.settings.tachEnabled ? ' · ' : ''}{db.settings.tachEnabled ? `Tach ${fmtHundredths(last.tach)}` : ''}</span>}
+          {sched.tone !== 'ok' && <span className="hcard-sub">{sched.label}: {sched.detail}</span>}
+        </button>
+        <button className={`hcard tone-${nextInsp ? (nextInsp.due.status === 'overdue' ? 'danger' : nextInsp.due.status === 'soon' ? 'warn' : 'ok') : 'neutral'}`} onClick={() => { setTab('more'); setMore('inspections'); }}>
+          <span className="eyebrow">Next inspection</span>
+          {nextInsp ? (<>
+            <span className="hcard-main"><i className="hdot" />{nextInsp.insp.name.replace(' Inspection', '')}</span>
+            <span className="hcard-sub">{leftText(nextInsp)}</span>
+          </>) : <span className="hcard-main">{unsetN && me.role === 'admin' ? 'Not set up' : 'Nothing due'}</span>}
+          {inspOver.length > 1 && <span className="hcard-sub strong">{inspOver.length} overdue</span>}
+        </button>
+      </div>
+
+      {/* Today */}
+      <section className="today-card" aria-label="Today">
+        <div className="dday-head"><strong>Today</strong><button className="link" onClick={() => setTab('calendar')}>Calendar</button></div>
+        <DayBar date={todayDate} ev={todayEv} book={(d, t) => { const r = localToUtc(d, t, tz); openModal(r.ok ? { kind: 'booking', prefill: { startUtc: r.utc, endUtc: new Date(Date.parse(r.utc) + 2 * 3600e3).toISOString() } } : { kind: 'booking' }); }} />
+        <p className="dday-sum">{daySummary(todayEv, todayDate, tz, now)}</p>
+      </section>
+
+      {/* Quick actions */}
+      <div className="quick">
+        <Button variant="primary" size="lg" icon="plus" onClick={() => openModal({ kind: 'booking' })}>Book</Button>
+        {canRecord && <Button size="lg" icon="log" onClick={() => openModal(recordsNeeded[0] ? { kind: 'flight', bookingId: recordsNeeded[0].id } : { kind: 'flight' })}>Record flight</Button>}
+        {me.role === 'admin' && <Button size="lg" icon="plane" onClick={() => setTab('kneeboard')}>Kneeboard</Button>}
+        <Button size="lg" icon="alert" onClick={() => openModal({ kind: 'issue' })}>Report issue</Button>
       </div>
 
       <PilotRequirements />
 
-      {__LIVE__ && <InstallCard />}
-      {__LIVE__ && <PushToggle prompt />}
-
-      {overdue && out && <Banner tone="danger" title="Aircraft overdue">{pilotName(db, out.pilotId)}'s reservation ended {fmtDateTime(out.endUtc, tz)}. It stays checked out until returned. <button className="link" onClick={() => openModal({ kind: 'bookingDetail', bookingId: out.id })}>Open reservation</button></Banner>}
-
-      <div className="actions">
-        {myOut && <Button variant="primary" size="lg" icon="key" onClick={coAction}>Return aircraft</Button>}
-        {!myOut && myEligible && Date.parse(myEligible.startUtc) - now < 12 * 3600e3 && <GatedButton variant="primary" size="lg" icon="key" reason={coReason} onClick={coAction}>Check out</GatedButton>}
-        <div className="actions-row">
-          <Button variant={myOut ? 'secondary' : 'primary'} size="lg" icon="plus" onClick={() => openModal({ kind: 'booking' })}>Book</Button>
-          <Button size="lg" icon="alert" onClick={() => openModal({ kind: 'issue' })}>Report issue</Button>
-        </div>
-      </div>
-
       {recordsNeeded.length > 0 && (
         <Banner tone="warn" title={`Flight record${recordsNeeded.length > 1 ? 's' : ''} needed`} icon="log">
           {recordsNeeded.map((b) => <p key={b.id}><button className="link" onClick={() => openModal({ kind: 'flight', bookingId: b.id })}>{pilotName(db, b.pilotId)} · {fmtRange(b.startUtc, b.endUtc, tz)}</button></p>)}
-          <p className="fine">The aircraft was returned, but Hobbs and tach readings have not been recorded yet.</p>
         </Banner>
       )}
       {reviewBookings.length > 0 && (
@@ -138,18 +173,16 @@ export function Home() {
       )}
 
       <div className="home-grid">
-        {soon.length > 0 && (
+        {soon.filter((b) => b.id !== mineNext?.id).length > 0 && (
           <Section title="Coming up" action={<button className="link" onClick={() => setTab('calendar')}>Calendar</button>}>
-            <ul className="list">{soon.map((b) => (
+            <ul className="list">{soon.filter((b) => b.id !== mineNext?.id).map((b) => (
               <li key={b.id}><button className={`row-btn up-row ${b.pilotId === me.id ? 'mine' : ''}`} onClick={() => openModal({ kind: 'bookingDetail', bookingId: b.id })}>
                 <span><strong>{fmtDate(b.startUtc, tz)}</strong><span className="fine block">{fmtTime(b.startUtc, tz)} – {fmtTime(b.endUtc, tz)}</span></span>
                 <span className="up-who">{b.pilotId === me.id ? 'You' : pilotName(db, b.pilotId).split(' ')[0]}{b.destination ? ` → ${b.destination}` : ''}{b.status === 'checked_out' && <Pill tone="info">Out</Pill>}</span>
               </button></li>))}
             </ul>
-            {upcoming.length > soon.length && <button className="link more-line" onClick={() => setTab('calendar')}>{upcoming.length - soon.length} more on the calendar</button>}
           </Section>
         )}
-
         {(openIssues.length > 0 || mxUpcoming[0]) && (
           <Section title="Issues and maintenance" action={<button className="link" onClick={() => { setTab('more'); setMore('aircraft'); }}>Aircraft status</button>}>
             <ul className="list">
@@ -162,18 +195,11 @@ export function Home() {
             {mxUpcoming[0] && <p className="mx-line"><Icon name="wrench" size={18} /> Maintenance {fmtRange(mxUpcoming[0].startUtc, mxUpcoming[0].endUtc, tz)}: {mxUpcoming[0].title}</p>}
           </Section>
         )}
-
-        <InspectionsSummary />
-
-        {(last.hobbs !== null || last.tach !== null) && (
-          <Section title="Meters">
-            <div className="meters">
-              {db.settings.hobbsEnabled && <div className="meter-tile"><p className="eyebrow">Hobbs</p><p className="reading">{fmtHundredths(last.hobbs)}</p>{me.role === 'admin' && <p className="fine">+{fmtHundredths(sumMeter(recent, 'hobbs'))} last 30 days</p>}</div>}
-              {db.settings.tachEnabled && <div className="meter-tile"><p className="eyebrow">Tach</p><p className="reading">{fmtHundredths(last.tach)}</p>{me.role === 'admin' && <p className="fine">+{fmtHundredths(sumMeter(recent, 'tach'))} last 30 days</p>}</div>}
-            </div>
-          </Section>
-        )}
+        {me.role === 'admin' && unsetN > 0 && <p className="fine">{unsetN} inspection{unsetN > 1 ? 's' : ''} not set up yet. <button className="link" onClick={() => { setTab('more'); setMore('inspections'); }}>Enter last dates</button></p>}
       </div>
+
+      {__LIVE__ && <InstallCard />}
+      {__LIVE__ && <PushToggle prompt />}
     </div>
   );
 }
@@ -211,7 +237,7 @@ export function MyBookings() {
 const csvCell = (v: unknown) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 
 export function FlightLog() {
-  const { db, me, tz, openModal } = useApp();
+  const { db, me, tz, openModal, now } = useApp();
   const isAdmin = me.role === 'admin';
   const [pilot, setPilot] = useState(isAdmin ? 'all' : me.id);
   const [from, setFrom] = useState('');
@@ -242,40 +268,50 @@ export function FlightLog() {
         <h1>Flight log</h1>
         <div className="btn-row"><Button icon="download" onClick={exportCsv} disabled={!rows.length}>CSV</Button><Button variant="primary" icon="plus" onClick={() => openModal({ kind: 'flight' })}>Record flight</Button></div>
       </div>
-      <p className="fine log-disclaimer">Operational usage records for scheduling and cost sharing. Not a replacement for pilot or aircraft logbooks. Hobbs, tach, and regulatory flight time are not interchangeable.</p>
-      <div className="filters">
-        {isAdmin && <label>Pilot<select value={pilot} onChange={(e) => setPilot(e.target.value)}><option value="all">All pilots</option>{db.members.filter((m) => !m.removed || db.flights.some((f) => f.pilotId === m.id)).map((m) => <option key={m.id} value={m.id}>{m.name}{m.removed ? ' (removed)' : ''}</option>)}</select></label>}
-        <label>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label>To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-        {(from || to || (isAdmin && pilot !== 'all')) && <button className="link" onClick={() => { setFrom(''); setTo(''); setPilot(isAdmin ? 'all' : me.id); }}>Clear filters</button>}
-      </div>
+      <details className="filter-chip">
+        <summary><span className="chip">{isAdmin && pilot !== 'all' ? pilotName(db, pilot) : isAdmin ? 'All pilots' : 'My flights'} · {from || to ? `${from ? fmtDate(from + 'T12:00:00Z', 'UTC', { month: 'short', day: 'numeric' }) : 'start'} – ${to ? fmtDate(to + 'T12:00:00Z', 'UTC', { month: 'short', day: 'numeric' }) : 'today'}` : 'All dates'} ▾</span>
+          {(from || to || (isAdmin && pilot !== 'all')) && <button className="link" onClick={(e) => { e.preventDefault(); setFrom(''); setTo(''); setPilot(isAdmin ? 'all' : me.id); }}>Clear</button>}</summary>
+        <div className="filters">
+          {isAdmin && <label>Pilot<select value={pilot} onChange={(e) => setPilot(e.target.value)}><option value="all">All pilots</option>{db.members.filter((m) => !m.removed || db.flights.some((f) => f.pilotId === m.id)).map((m) => <option key={m.id} value={m.id}>{m.name}{m.removed ? ' (removed)' : ''}</option>)}</select></label>}
+          <label>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+          <label>To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+          <div className="filter-quick">
+            {[0, 1].map((back) => { const d = new Date(now); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back); const f = d.toISOString().slice(0, 10); const e = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+              return <button key={back} className="chip" onClick={() => { setFrom(f); setTo(e); }}>{back ? 'Last month' : 'This month'}</button>; })}
+          </div>
+        </div>
+      </details>
       <div className="totals">
         {s.hobbsEnabled && <div><p className="eyebrow">{isAdmin && pilot === 'all' ? 'Hobbs (filtered)' : 'My Hobbs'}</p><p className="reading">{fmtHundredths(sumMeter(rows, 'hobbs'))}</p></div>}
         {s.tachEnabled && <div><p className="eyebrow">{isAdmin && pilot === 'all' ? 'Tach (filtered)' : 'My tach'}</p><p className="reading">{fmtHundredths(sumMeter(rows, 'tach'))}</p></div>}
         <div><p className="eyebrow">Rental at {fmtMoney(s.rateCentsPerHour)}/h</p><p className="reading">{fmtMoney(ch.rentalCents)}</p></div>
         <div><p className="eyebrow">Fuel {s.fuelPolicy === 'pilot_pays_at_pump' ? '(paid at pump)' : '(on statement)'}</p><p className="reading">{fmtMoney(ch.fuelCents)}</p></div>
       </div>
-      <p className="fine">Aircraft totals, all records: Hobbs {fmtHundredths(sumMeter(allActive, 'hobbs'))} · Tach {fmtHundredths(sumMeter(allActive, 'tach'))}. Charges are a usage statement only; 733XZ does not take payments.</p>
-
-      {rows.length === 0 ? <Empty title="No flight records match">Records appear after a pilot returns the aircraft and enters Hobbs and tach readings.</Empty> : (
-        <div className="table-wrap">
+      {rows.length === 0 ? <Empty title="No flight records match">Records appear after a pilot returns the aircraft and enters Hobbs and tach readings.</Empty> : (<>
+        <ul className="log-cards">{rows.map((f) => { const c = charges([f], s); return (
+          <li key={f.id}><button className="log-card" onClick={() => openModal({ kind: 'flightDetail', flightId: f.id })}>
+            <span className="log-card-top"><strong>{fmtDate(f.flightDate + 'T12:00:00Z', 'UTC', { month: 'short', day: 'numeric' })}</strong><span>{pilotName(db, f.pilotId).split(' ')[0]}</span><span className="log-card-route">{f.route}</span></span>
+            <span className="log-card-nums mono">{s.hobbsEnabled && f.hobbsStart !== null ? `${fmtHundredths(f.hobbsEnd! - f.hobbsStart)} h` : ''}<span>{fmtMoney(c.rentalCents)}</span>{f.flags.length > 0 && <Pill tone="warn">{f.flags.length} flag{f.flags.length > 1 ? 's' : ''}</Pill>}</span>
+          </button></li>); })}
+        </ul>
+        <div className="table-wrap log-table-wrap">
           <table className="log-table">
             <thead><tr><th>Date</th><th>Pilot</th><th>Route</th>{s.hobbsEnabled && <th className="num">Hobbs</th>}{s.tachEnabled && <th className="num">Tach</th>}<th className="num">Rental</th><th className="num">Fuel</th><th></th></tr></thead>
             <tbody>{rows.map((f) => <LogRow key={f.id} f={f} />)}</tbody>
           </table>
         </div>
-      )}
+      </>)}
 
       {isAdmin && perPilot.length > 0 && (
         <Section title="Usage statement by pilot">
           <div className="table-wrap"><table className="log-table">
-            <thead><tr><th>Pilot</th><th className="num">Billable h</th><th className="num">Rental</th><th className="num">Fuel</th><th className="num">Owed to group</th></tr></thead>
-            <tbody>{perPilot.map(({ m, rows: r }) => { const c = charges(r, s); return <tr key={m.id}><td>{m.name}</td><td className="num">{fmtHundredths(c.hours)}</td><td className="num">{fmtMoney(c.rentalCents)}</td><td className="num">{fmtMoney(c.fuelCents)}</td><td className="num strong">{fmtMoney(c.totalOwedCents)}</td></tr>; })}</tbody>
+            <thead><tr><th>Pilot</th><th className="num">Hours</th>{s.fuelPolicy === 'add_to_statement' && <><th className="num">Rental</th><th className="num">Fuel</th></>}<th className="num">Owed</th></tr></thead>
+            <tbody>{perPilot.map(({ m, rows: r }) => { const c = charges(r, s); return <tr key={m.id}><td>{m.name}</td><td className="num">{fmtHundredths(c.hours)}</td>{s.fuelPolicy === 'add_to_statement' && <><td className="num">{fmtMoney(c.rentalCents)}</td><td className="num">{fmtMoney(c.fuelCents)}</td></>}<td className="num strong">{fmtMoney(c.totalOwedCents)}</td></tr>; })}</tbody>
           </table></div>
           <p className="fine">Owed to group = rental{s.fuelPolicy === 'add_to_statement' ? ' + fuel' : ' only, because pilots pay for fuel at the pump'}. Statement only; no payments are processed.</p>
         </Section>
       )}
-      <p className="fine">Times shown in {tz}.</p>
+      <p className="footnote">Aircraft totals, all records: Hobbs {fmtHundredths(sumMeter(allActive, 'hobbs'))} · Tach {fmtHundredths(sumMeter(allActive, 'tach'))}. Usage records for scheduling and cost sharing — not a pilot or aircraft logbook; Hobbs, tach and logged flight time differ. Statement only, no payments. Times in {tz}.</p>
     </div>
   );
 }

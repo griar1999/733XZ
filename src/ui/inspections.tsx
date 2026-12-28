@@ -16,6 +16,31 @@ export function useInspectionViews(): InspectionView[] {
   return useMemo(() => inspectionViews(db, today), [db, today]);
 }
 
+const RANK: Record<InspectionStatus, number> = { overdue: 0, soon: 1, ok: 2, 'no-meter': 3, unset: 4 } as Record<InspectionStatus, number>;
+/** Share of the interval still left (0 = due now). Lets date- and hour-based items sort together. */
+function shareLeft(v: InspectionView): number {
+  const { insp, due } = v;
+  if (due.tachLeft !== null) return due.tachLeft / Math.max(1, insp.interval * 100);
+  if (due.daysLeft !== null) { const d = insp.kind === 'months' ? insp.interval * 30.4 : insp.kind === 'days' ? insp.interval : 365; return due.daysLeft / Math.max(1, d); }
+  return 9;
+}
+/** Overdue first, then due soon, then the rest by how much of the interval is left. */
+export function sortViews(v: InspectionView[]): InspectionView[] {
+  return [...v].sort((a, b) => (RANK[a.due.status] ?? 5) - (RANK[b.due.status] ?? 5) || shareLeft(a) - shareLeft(b));
+}
+export function leftText(v: InspectionView): string {
+  const { due } = v;
+  if (due.status === 'unset') return 'Not set up';
+  if (due.status === 'no-meter') return 'No tach yet';
+  if (due.tachLeft !== null) return due.tachLeft <= 0 ? `${fmtHundredths(-due.tachLeft)} h overdue` : `${fmtHundredths(due.tachLeft)} h left`;
+  if (due.daysLeft !== null) {
+    if (due.daysLeft < 0) return `${-due.daysLeft} day${due.daysLeft === -1 ? '' : 's'} overdue`;
+    if (due.daysLeft <= 60) return `${due.daysLeft} day${due.daysLeft === 1 ? '' : 's'} left`;
+    return due.nextDate ? fmtDay(due.nextDate) : '';
+  }
+  return '';
+}
+
 /** Compact list for Home: anything overdue, due soon, or not set yet. */
 export function InspectionsSummary() {
   const { setTab, setMore, me } = useApp();
@@ -53,13 +78,13 @@ export function InspectionsScreen() {
   const counts = { overdue: views.filter((v) => v.due.status === 'overdue').length, soon: views.filter((v) => v.due.status === 'soon').length };
   return (
     <>
-      <p className="fine">Tracking only. The aircraft logbooks are the official record, and the pilot in command decides airworthiness.</p>
       {counts.overdue > 0 && <Banner tone="danger" title={`${counts.overdue} inspection${counts.overdue > 1 ? 's' : ''} overdue`}>Check with an admin before flying.</Banner>}
       {counts.overdue === 0 && counts.soon > 0 && <Banner tone="warn" title={`${counts.soon} inspection${counts.soon > 1 ? 's' : ''} due soon`} />}
-      <div className="stack">{views.map((v) => <InspectionCard key={v.insp.id} v={v} />)}</div>
+      <div className="insp-list">{sortViews(views).map((v) => <InspectionCard key={v.insp.id} v={v} />)}</div>
       {views.length === 0 && <Empty title="No inspections turned on" />}
       {isAdmin && (adding ? <AddInspection done={() => setAdding(false)} /> : <Button icon="plus" onClick={() => setAdding(true)}>Add inspection</Button>)}
       {isAdmin && <TurnedOff />}
+      <p className="footnote">Tracking only. The aircraft logbooks are the official record, and the pilot in command decides airworthiness.</p>
     </>
   );
 }
@@ -76,13 +101,24 @@ function InspectionCard({ v }: { v: InspectionView }) {
   const left = due.daysLeft !== null ? (due.daysLeft < 0 ? `${-due.daysLeft} day${due.daysLeft === -1 ? '' : 's'} overdue` : `${due.daysLeft} day${due.daysLeft === 1 ? '' : 's'} left`)
     : due.tachLeft !== null ? (due.tachLeft <= 0 ? `${fmtHundredths(-due.tachLeft)} h overdue` : `${fmtHundredths(due.tachLeft)} h left`) : '';
   const overridden = insp.nextDate != null || insp.nextTach != null;
+  const [open, setOpen] = useState(false);
+  const resetBy = insp.kind === 'tach' && /\b100\b/.test(insp.name) && db.inspections.some((i) => i.active && isAnnual(i)) ? 'The annual also resets this.' : '';
+  if (!open) return (
+    <button className={`insp-row st-${due.status}`} onClick={() => setOpen(true)} aria-expanded="false">
+      <i className="insp-dot" aria-hidden="true" />
+      <span className="insp-row-name">{insp.name.replace(' Inspection', '')}</span>
+      <span className="insp-row-left">{due.status === 'unset' && canRecord ? 'Tap to set up' : leftText(v)}</span>
+      <Icon name="chevron" size={18} />
+    </button>
+  );
   return (
     <div className={`insp-card st-${due.status}`}>
-      <div className="insp-head">
-        <div><p className="insp-name">{insp.name}</p><p className="fine">{intervalLabel(insp.kind, insp.interval)}</p></div>
+      <div className="insp-head insp-head-tap" onClick={(e) => { if ((e.target as HTMLElement).closest('button')) return; setOpen(false); }}>
+        <div><p className="insp-name">{insp.name}</p><p className="fine">{intervalLabel(insp.kind, insp.interval)}{resetBy ? ` · ${resetBy}` : ''}</p></div>
         <div className="insp-head-right">
           <Pill tone={tone(due.status)}>{statusLabel(due.status)}</Pill>
           {isAdmin && <button type="button" className="icon-btn" aria-label={`Settings for ${insp.name}`} aria-expanded={settings} onClick={() => setSettings((x) => !x)}>⋯</button>}
+          <button type="button" className="icon-btn" aria-label="Close" onClick={() => setOpen(false)}>✕</button>
         </div>
       </div>
       <dl className="insp-kv">

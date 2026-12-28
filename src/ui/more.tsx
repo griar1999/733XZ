@@ -33,7 +33,7 @@ export function MoreScreen() {
   if (more === 'install') return <Sub title="Add to Home Screen"><Install /></Sub>;
   if (!__LIVE__ && more === 'demo') return <Sub title="Demo tools">{demoPages.DemoTools && <demoPages.DemoTools />}</Sub>;
   if (!__LIVE__ && more === 'plan') return <Sub title="Production plan">{demoPages.Plan && <demoPages.Plan />}</Sub>;
-  const items: { id: MorePage; icon: string; label: string; sub: string }[] = [
+  const items: { id: MorePage; icon: string; label: string; sub: string; g?: string }[] = [
     ...(me.role === 'admin' ? [{ id: 'log' as MorePage, icon: 'log', label: 'Flight log', sub: 'Every flight, hours and usage by pilot' }] : []),
     { id: 'inspections', icon: 'check', label: 'Inspections', sub: inspSub },
     { id: 'aircraft', icon: 'wrench', label: 'Aircraft status', sub: 'Restrictions, issues, maintenance' },
@@ -48,16 +48,23 @@ export function MoreScreen() {
       { id: 'plan' as MorePage, icon: 'cloud', label: 'Production plan', sub: 'What is simulated and what is ready' },
     ]),
   ];
+  const GROUP: Record<string, string> = { log: 'Aircraft', inspections: 'Aircraft', aircraft: 'Aircraft', statements: 'Money', settings: me.role === 'admin' ? 'Admin' : 'Aircraft', access: 'Admin', activity: me.role === 'admin' ? 'Admin' : 'Aircraft', appearance: 'App', install: 'App', demo: 'App', plan: 'App' };
+  const groups = ['Aircraft', 'Money', 'Admin', 'App'].map((g) => ({ g, list: items.filter((i) => (GROUP[i.id] ?? 'App') === g) })).filter((x) => x.list.length);
   return (
     <div className="screen">
       <div className="screen-head"><h1>More</h1></div>
-      <nav className="menu" aria-label="More">
-        {items.map((i) => (
-          <button key={i.id} className="menu-item" onClick={() => (i.id === ('log' as MorePage) ? setTab('log') : setMore(i.id))}>
-            <Icon name={i.icon} /><span><strong>{i.label}</strong><span className="fine">{i.sub}</span></span><Icon name="chevron" size={18} />
-          </button>
-        ))}
-      </nav>
+      {groups.map(({ g, list }) => (
+        <section key={g} className="menu-group">
+          <h2 className="menu-group-h">{g}</h2>
+          <nav className="menu" aria-label={g}>
+            {list.map((i) => (
+              <button key={i.id} className="menu-item" onClick={() => (i.id === ('log' as MorePage) ? setTab('log') : setMore(i.id))}>
+                <Icon name={i.icon} /><span><strong>{i.label}</strong><span className="fine">{i.sub}</span></span><Icon name="chevron" size={18} />
+              </button>
+            ))}
+          </nav>
+        </section>
+      ))}
       {live && <AccountCard />}
     </div>
   );
@@ -101,7 +108,6 @@ function AircraftStatus() {
   return (
     <>
       <Section title="Operational restrictions" action={isAdmin ? <GatedButton icon="plus" reason={offlineWhy} onClick={() => openModal({ kind: 'restriction' })}>Add</GatedButton> : undefined}>
-        <p className="fine">Restrictions are separate from the calendar. They stay until an admin clears them with a reason. Clearing records an operational decision; it is not a maintenance sign-off.</p>
         {active.length === 0 && <Empty title="No active restrictions" />}
         <div className="stack">
           {active.map((r) => (
@@ -138,6 +144,7 @@ function AircraftStatus() {
         )}
       </Section>
       {out && <p className="fine">Aircraft is currently checked out by {pilotName(db, out.pilotId)}.</p>}
+      <p className="footnote">Restrictions stay until an admin clears them with a reason. Clearing is an operational decision, not a maintenance sign-off.</p>
     </>
   );
 }

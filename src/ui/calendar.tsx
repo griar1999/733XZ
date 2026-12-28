@@ -7,11 +7,11 @@ import { pilotName } from './bookingViews';
 import { statusLabel } from '../domain/rules';
 
 type View = 'agenda' | 'week' | 'month';
-interface Ev { id: string; kind: 'booking' | 'mine' | 'maintenance' | 'canceled'; startUtc: string; endUtc: string; title: string; sub: string; bookingId?: string }
+export interface Ev { id: string; kind: 'booking' | 'mine' | 'maintenance' | 'canceled'; startUtc: string; endUtc: string; title: string; sub: string; bookingId?: string }
 
 const DAY_START = 6, DAY_END = 22, PX = 0.8; // px per minute in week view
 
-function useEvents(showCanceled: boolean): Ev[] {
+export function useEvents(showCanceled: boolean): Ev[] {
   const { db, me } = useApp();
   return useMemo(() => {
     const ev: Ev[] = [];
@@ -26,7 +26,7 @@ function useEvents(showCanceled: boolean): Ev[] {
   }, [db, me, showCanceled]);
 }
 
-function eventsOnDay(ev: Ev[], date: string, tz: string) {
+export function eventsOnDay(ev: Ev[], date: string, tz: string) {
   const { start, end } = localDayBounds(date, tz);
   return ev.filter((e) => Date.parse(e.startUtc) < Date.parse(end) && Date.parse(e.endUtc) > Date.parse(start));
 }
@@ -40,7 +40,7 @@ export function CalendarScreen() {
   const [selDay, setSelDay] = useState<string | null>(null);
   const ev = useEvents(showCanceled);
   const today = toLocalParts(now, tz).date;
-  const step = view === 'month' ? 0 : view === 'week' ? 7 : 14;
+  const step = view === 'month' ? 0 : 7;
   const move = (dir: number) => {
     if (view === 'month') { const [y, m] = anchor.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + dir, 1)); setAnchor(d.toISOString().slice(0, 10)); }
     else setAnchor(addDays(anchor, dir * step));
@@ -62,7 +62,7 @@ export function CalendarScreen() {
         <Button variant="primary" icon="plus" onClick={() => openModal({ kind: 'booking' })}>Book</Button>
       </div>
       <div className="toolbar">
-        <Segmented label="Calendar view" value={view} onChange={(v) => { setView(v); setSelDay(null); }} options={[{ value: 'agenda', label: 'Agenda' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]} />
+        <Segmented label="Calendar view" value={view} onChange={(v) => { setView(v); setSelDay(null); }} options={[{ value: 'agenda', label: 'Days' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]} />
         <div className="nav-row">
           <button className="icon-btn" aria-label="Previous" onClick={() => move(-1)}><Icon name="back" /></button>
           <button className="link" onClick={() => setAnchor(today)}>Today</button>
@@ -74,11 +74,11 @@ export function CalendarScreen() {
         <span><i className="sw sw-booking" />Booked</span><span><i className="sw sw-mine" />My booking</span><span><i className="sw sw-maintenance" />Maintenance</span>
         <label className="switch small"><input type="checkbox" checked={showCanceled} onChange={(e) => setShowCanceled(e.target.checked)} /><i className="sw sw-canceled" />Show canceled</label>
       </div>
-      <p className="tz-note">All times {tz === 'America/Los_Angeles' ? 'Pacific' : tz} ({tzAbbrev(now, tz)}). Open time means nobody has reserved it, not that the aircraft is airworthy.{db.settings.bufferMinutes ? ` ${db.settings.bufferMinutes}-minute turnaround buffer between bookings.` : ''}</p>
 
-      {view === 'agenda' && <Agenda ev={ev} start={anchor} days={14} book={book} />}
+      {view === 'agenda' && <Agenda ev={ev} start={anchor} days={7} book={book} />}
       {view === 'week' && <Week ev={ev} start={weekStart} book={book} />}
       {view === 'month' && <Month ev={ev} anchor={anchor} selDay={selDay} setSelDay={setSelDay} book={book} />}
+      <p className="footnote">{view === 'agenda' ? 'Tap an open part of a day to book it. ' : ''}Times are {tz === 'America/Los_Angeles' ? 'Pacific' : tz} ({tzAbbrev(now, tz)}). Open time means nobody has reserved it, not that the aircraft is airworthy.{db.settings.bufferMinutes ? ` ${db.settings.bufferMinutes}-minute turnaround between bookings.` : ''}</p>
     </div>
   );
 }
@@ -95,43 +95,72 @@ function EventChip({ e, compact }: { e: Ev; compact?: boolean }) {
   );
 }
 
-function Agenda({ ev, start, days, book }: { ev: Ev[]; start: string; days: number; book: (d: string, t: string, h?: number) => void }) {
-  const { tz, now, db } = useApp();
-  const out: React.ReactNode[] = [];
-  for (let i = 0; i < days; i++) {
-    const date = addDays(start, i);
-    const dayEv = eventsOnDay(ev, date, tz);
-    const { start: ds } = localDayBounds(date, tz);
-    const winS = localToUtc(date, `${String(DAY_START).padStart(2, '0')}:00`, tz), winE = localToUtc(date, `${DAY_END - 1}:00`, tz);
-    const gaps: { s: number; e: number }[] = [];
-    if (winS.ok && winE.ok) {
-      let cursor = Math.max(Date.parse(winS.utc), Math.ceil(now / 1800e3) * 1800e3);
-      const end = Date.parse(winE.utc);
-      const blockers = dayEv.filter((e) => e.kind !== 'canceled' && (e.kind === 'maintenance' ? db.maintenance.find((m) => m.id === e.id)?.status === 'scheduled' : BLOCKING.includes(db.bookings.find((b) => b.id === e.id)?.status ?? 'canceled')));
-      for (const b of blockers) {
-        const bs = Date.parse(b.startUtc), be = Date.parse(b.endUtc);
-        if (bs - cursor >= 3600e3 && cursor < end) gaps.push({ s: cursor, e: Math.min(bs, end) });
-        cursor = Math.max(cursor, be);
-      }
-      if (end - cursor >= 3600e3) gaps.push({ s: cursor, e: end });
-    }
-    const label = fmtDate(new Date(Date.parse(ds) + 12 * 3600e3).toISOString(), tz, { weekday: 'long', month: 'short', day: 'numeric' });
-    out.push(
-      <section key={date} className="ag-day" aria-label={label}>
-        <h3 className={date === toLocalParts(now, tz).date ? 'today' : ''}>{label}{date === toLocalParts(now, tz).date && <span className="today-tag">Today</span>}</h3>
-        <div className="ag-items">
-          {[...dayEv.map((e) => ({ t: Date.parse(e.startUtc), node: <EventChip key={e.id} e={e} /> })),
-            ...gaps.map((g) => ({ t: g.s, node: (
-              <button key={'g' + g.s} className="ag-open" onClick={() => { const p = toLocalParts(g.s, tz); book(p.date, p.time, Math.min(2, (g.e - g.s) / 3600e3)); }}>
-                <span>Open {fmtTime(new Date(g.s).toISOString(), tz)} – {fmtTime(new Date(g.e).toISOString(), tz)}</span><span className="ag-cta">Book <Icon name="plus" size={16} /></span>
-              </button>) }))]
-            .sort((a, b) => a.t - b.t).map((x) => x.node)}
-          {dayEv.length === 0 && gaps.length === 0 && <p className="fine">No open daytime slots left.</p>}
-        </div>
-      </section>,
-    );
+const shortTime = (iso: string, tz: string) => fmtTime(iso, tz).replace(':00', '').replace(' AM', 'a').replace(' PM', 'p');
+
+/** One day as a bar from 6 AM to 10 PM: bookings and maintenance as blocks; tap a gap to book that hour. */
+export function DayBar({ date, ev, book, labels = true }: { date: string; ev: Ev[]; book?: (d: string, t: string, h?: number) => void; labels?: boolean }) {
+  const { tz, now, openModal } = useApp();
+  const base = localToUtc(date, `${String(DAY_START).padStart(2, '0')}:00`, tz);
+  const baseMs = base.ok ? Date.parse(base.utc) : 0;
+  const span = (DAY_END - DAY_START) * 3600e3;
+  const pct = (t: number) => Math.max(0, Math.min(100, ((t - baseMs) / span) * 100));
+  const nowPct = now > baseMs && now < baseMs + span ? pct(now) : null;
+  const pastPct = now >= baseMs + span ? 100 : nowPct ?? 0;
+  const onGap = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!book) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const h = Math.floor(DAY_START + ((e.clientX - r.left) / r.width) * (DAY_END - DAY_START));
+    const t = baseMs + (h - DAY_START) * 3600e3;
+    if (t + 3600e3 <= now) return;
+    book(date, `${String(h).padStart(2, '0')}:00`);
+  };
+  return (
+    <div className="dbar-wrap">
+      <div className="dbar" onClick={onGap} role={book ? 'button' : undefined} aria-label={book ? `Book on ${date}` : undefined} tabIndex={book ? 0 : undefined}
+        onKeyDown={(e) => { if (book && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); book(date, '09:00'); } }}>
+        {pastPct > 0 && <i className="dbar-past" style={{ width: `${pastPct}%` }} />}
+        {ev.map((x) => {
+          const l = pct(Date.parse(x.startUtc)), r = pct(Date.parse(x.endUtc));
+          if (r <= l) return null;
+          return <button key={x.id} className={`dbar-ev ev-${x.kind}`} style={{ left: `${l}%`, width: `${Math.max(2, r - l)}%` }}
+            aria-label={`${x.title}, ${fmtTime(x.startUtc, tz)} to ${fmtTime(x.endUtc, tz)}`}
+            onClick={(e) => { e.stopPropagation(); x.bookingId ? openModal({ kind: 'bookingDetail', bookingId: x.bookingId }) : openModal({ kind: 'maintenanceDetail', id: x.id }); }} />;
+        })}
+        {nowPct !== null && <i className="dbar-now" style={{ left: `${nowPct}%` }} />}
+      </div>
+      {labels && <div className="dbar-ticks" aria-hidden="true"><span>6a</span><span>10a</span><span>2p</span><span>6p</span><span>10p</span></div>}
+    </div>
+  );
+}
+
+export function daySummary(dayEv: Ev[], date: string, tz: string, now: number): string {
+  const live = dayEv.filter((e) => e.kind !== 'canceled');
+  if (!live.length) {
+    const today = toLocalParts(now, tz).date;
+    if (date === today) { const p = toLocalParts(now, tz); const h = +p.time.slice(0, 2); return h >= DAY_END - 1 ? 'Done for today' : `Open from ${h + 1 > 12 ? `${h + 1 - 12} pm` : h + 1 === 12 ? 'noon' : `${h + 1} am`}`; }
+    return 'Open all day';
   }
-  return <div className="agenda">{out}</div>;
+  return live.map((e) => `${e.kind === 'maintenance' ? 'Maintenance' : e.kind === 'mine' ? 'You' : e.title.split(' ')[0]} ${shortTime(e.startUtc, tz)}–${shortTime(e.endUtc, tz)}`).join(' · ');
+}
+
+function Agenda({ ev, start, days, book }: { ev: Ev[]; start: string; days: number; book: (d: string, t: string, h?: number) => void }) {
+  const { tz, now } = useApp();
+  const today = toLocalParts(now, tz).date;
+  return (
+    <div className="dlist">
+      {Array.from({ length: days }, (_, i) => addDays(start, i)).map((date) => {
+        const dayEv = eventsOnDay(ev, date, tz);
+        const label = fmtDate((localToUtc(date, '12:00', tz) as { utc: string }).utc, tz, { weekday: 'short', month: 'short', day: 'numeric' });
+        return (
+          <section key={date} className={`dday ${date === today ? 'today' : ''}`} aria-label={label}>
+            <div className="dday-head"><strong>{label}{date === today && <span className="today-tag">Today</span>}</strong><span className="dday-sum">{daySummary(dayEv, date, tz, now)}</span></div>
+            <DayBar date={date} ev={dayEv} book={date >= today ? book : undefined} labels={false} />
+          </section>
+        );
+      })}
+      <div className="dbar-ticks dlist-ticks" aria-hidden="true"><span>6a</span><span>10a</span><span>2p</span><span>6p</span><span>10p</span></div>
+    </div>
+  );
 }
 
 function Week({ ev, start, book }: { ev: Ev[]; start: string; book: (d: string, t: string, h?: number) => void }) {
