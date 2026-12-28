@@ -120,3 +120,9 @@ export function inspectionViews(db: DbState, today: string): InspectionView[] {
 export function statusLabel(s: InspectionStatus): string {
   return { unset: 'Not set', ok: 'Current', soon: 'Due soon', overdue: 'Overdue', 'no-meter': 'No tach' }[s];
 }
+
+/** An annual inspection also counts as the 100-hour (it's the same inspection, done to the annual standard). */
+export const isAnnual = (i: Pick<Inspection, 'id' | 'name' | 'kind'>) => i.id === 'insp_annual' || (i.kind === 'yearEnd' && /annual/i.test(i.name));
+export function hundredHourFor(db: Pick<DbState, 'inspections'>): Inspection | null {
+  return db.inspections.find((i) => i.active && i.kind === 'tach' && (i.id === 'insp_100hr' || /\b100\b/.test(i.name))) ?? null;
+}

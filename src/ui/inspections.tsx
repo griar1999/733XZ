@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, useAction } from './context';
 import { Banner, Button, Empty, Field, GatedButton, Icon, Pill, Section } from './components';
-import { dueInfo, fmtDay, intervalLabel, inspectionViews, statusLabel, currentTach, type InspectionStatus, type InspectionView } from '../domain/inspections';
+import { dueInfo, fmtDay, intervalLabel, inspectionViews, statusLabel, currentTach, isAnnual, hundredHourFor, type InspectionStatus, type InspectionView } from '../domain/inspections';
 import { fmtHundredths, parseHundredths } from '../domain/decimal';
 import { toLocalParts } from '../domain/time';
 import type { Inspection, InspectionKind } from '../domain/types';
@@ -152,7 +152,8 @@ function LastEditor({ insp, close }: { insp: Inspection; close: () => void }) {
   const reg = React.useContext(RegContext);
   const today = toLocalParts(now, tz).date;
   const cur = currentTach(db);
-  const tachKind = insp.kind === 'tach';
+  const h100 = isAnnual(insp) ? hundredHourFor(db) : null;
+  const tachKind = insp.kind === 'tach' || !!h100;
   const [date, setDate] = useState(insp.lastDate ?? today);
   const [tach, setTach] = useState(insp.lastTach !== null ? fmtHundredths(insp.lastTach) : tachKind && cur !== null ? fmtHundredths(cur) : '');
   const [err, setErr] = useState('');
@@ -236,7 +237,8 @@ function CompleteForm({ insp, done }: { insp: Inspection; done: () => void }) {
   const s = db.settings;
   const today = toLocalParts(now, tz).date;
   const last = lastReadings(db.flights);
-  const tachKind = insp.kind === 'tach';
+  const h100 = isAnnual(insp) ? hundredHourFor(db) : null;
+  const tachKind = insp.kind === 'tach' || !!h100;
   const [date, setDate] = useState(today);
   const [hobbs, setHobbs] = useState(s.hobbsEnabled && last.hobbs !== null ? fmtHundredths(last.hobbs) : '');
   const [tach, setTach] = useState(s.tachEnabled && last.tach !== null ? fmtHundredths(last.tach) : '');
@@ -252,7 +254,7 @@ function CompleteForm({ insp, done }: { insp: Inspection; done: () => void }) {
   const act = useAction(async () => {
     if (!h.ok) throw new Error(h.error);
     if (!t.ok) throw new Error(t.error);
-    if (tachKind && t.value === null) throw new Error('Enter the tach reading when it was done.');
+    if (tachKind && t.value === null) throw new Error(h100 ? 'Enter the tach reading — the annual also resets the 100-hour.' : 'Enter the tach reading when it was done.');
     if (h.value === null && t.value === null) throw new Error(`Enter the ${s.hobbsEnabled && s.tachEnabled ? 'Hobbs or tach' : s.tachEnabled ? 'tach' : 'Hobbs'} reading when it was done.`);
     return api.recordInspection(me.id, insp.id, { date, tach: t.value, hobbs: h.value, notes: '' });
   });
@@ -262,7 +264,7 @@ function CompleteForm({ insp, done }: { insp: Inspection; done: () => void }) {
       <Field id={`co-d-${insp.id}`} label="Date done"><input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} /></Field>
       <div className="grid2">
         {s.hobbsEnabled && <Field id={`co-h-${insp.id}`} label="Hobbs" hint={last.hobbs !== null ? `Flight log: ${fmtHundredths(last.hobbs)}` : undefined}><input className="mono" inputMode="decimal" value={hobbs} onChange={(e) => setHobbs(e.target.value)} /></Field>}
-        {s.tachEnabled && <Field id={`co-t-${insp.id}`} label={tachKind ? 'Tach (required)' : 'Tach'} hint={last.tach !== null ? `Flight log: ${fmtHundredths(last.tach)}` : undefined}><input className="mono" inputMode="decimal" value={tach} onChange={(e) => setTach(e.target.value)} /></Field>}
+        {s.tachEnabled && <Field id={`co-t-${insp.id}`} label={tachKind ? 'Tach (required)' : 'Tach'} hint={[h100 ? `Also resets the ${h100.name}` : '', last.tach !== null ? `Flight log: ${fmtHundredths(last.tach)}` : ''].filter(Boolean).join(' · ') || undefined}><input className="mono" inputMode="decimal" value={tach} onChange={(e) => setTach(e.target.value)} /></Field>}
       </div>
       {preview && <p className="fine">Next due: <strong>{preview}</strong></p>}
       {(act.error || err) && <Banner tone="danger" title={act.error?.message ?? err} />}

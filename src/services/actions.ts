@@ -6,7 +6,7 @@
 import { noteLines } from '../domain/pilotNotes';
 import type { AircraftSettings, AuditEntry, Booking, BookingInput, DbState, FlightInput, FlightRecord, Issue, IssueStatus, IssueUrgency, MaintenanceBlock, Member, Restriction } from '../domain/types';
 import { ApiError } from './api';
-import { ensureInspections, intervalLabel, currentTach } from '../domain/inspections';
+import { ensureInspections, intervalLabel, currentTach, isAnnual, hundredHourFor } from '../domain/inspections';
 import { toLocalParts } from '../domain/time';
 import { fmtHundredths } from '../domain/decimal';
 import type { Inspection, InspectionKind } from '../domain/types';
@@ -470,7 +470,20 @@ export const ACTIONS: Record<string, ActionDef> = {
       else if (insp.lastTach !== null && tach < insp.lastTach) fe.tach = `That's below the last recorded tach for this inspection (${fmtHundredths(insp.lastTach)}).`;
       else { const cur = currentTach(db); if (cur !== null && tach > cur + 500) fe.tach = `That's more than 5 hours past the latest tach in the flight log (${fmtHundredths(cur)}). Check the reading.`; }
     }
+    const h100 = isAnnual(insp) ? hundredHourFor(db) : null;
+    if (h100 && !fe.tach) {
+      if (tach === null) fe.tach = 'Enter the tach reading — the annual also resets the 100-hour.';
+      else if (h100.lastTach !== null && tach < h100.lastTach) fe.tach = `That's below the last 100-hour tach (${fmtHundredths(h100.lastTach)}).`;
+      else { const cur = currentTach(db); if (cur !== null && tach > cur + 500) fe.tach = `That's more than 5 hours past the latest tach in the flight log (${fmtHundredths(cur)}). Check the reading.`; }
+    }
     if (Object.keys(fe).length) throw new ApiError('validation', Object.values(fe)[0], { fieldErrors: fe });
+    if (h100 && tach !== null) {
+      h100.lastDate = !h100.lastDate || date > h100.lastDate ? date : h100.lastDate;
+      h100.lastTach = tach; h100.nextDate = null; h100.nextTach = null; h100.notified = null;
+      h100.history.unshift({ date, tach, hobbs, notes: `Reset by the ${insp.name}`, by: actorId, at: iso(now) });
+      if (h100.history.length > 50) h100.history.length = 50;
+      audit(db, now, { actorId, action: 'inspection.record', entityType: 'inspection', entityId: h100.id, summary: `${h100.name} reset by the ${insp.name} at tach ${fmtHundredths(tach)}` });
+    }
     insp.lastDate = date;
     insp.lastTach = insp.kind === 'tach' ? tach : tach ?? insp.lastTach;
     insp.nextDate = null; insp.nextTach = null; // a new one restarts the normal interval

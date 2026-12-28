@@ -201,6 +201,16 @@ describe('Inspections', () => {
     expect(h.history[0].notes).toBe('Shop');
     expect(api.snapshot().audit.at(-1)!.action).toBe('inspection.record');
   });
+  it('an annual also resets the 100-hour', async () => {
+    const api = new MockApi({ storage: mem(), now: () => NOW });
+    await api.recordInspection('m1', 'insp_100hr', { date: '2026-08-01', tach: 215000, notes: '' });
+    await expect(api.recordInspection('m1', 'insp_annual', { date: '2026-10-08', tach: null, notes: '' })).rejects.toThrow(/100-hour/);
+    await expect(api.recordInspection('m1', 'insp_annual', { date: '2026-10-08', tach: 214000, notes: '' })).rejects.toThrow(/below the last 100-hour/);
+    await api.recordInspection('m1', 'insp_annual', { date: '2026-10-08', tach: 221400, notes: 'Annual' });
+    const h = api.snapshot().inspections.find((i) => i.id === 'insp_100hr')!;
+    expect(h.lastTach).toBe(221400); expect(h.lastDate).toBe('2026-10-08'); expect(h.history[0].notes).toMatch(/Reset by the Annual/);
+    expect(dueInfo(h, 221400, '2026-10-10').nextTach).toBe(231400);
+  });
   it('admin can change the interval, add and turn off inspections', async () => {
     const api = new MockApi({ storage: mem(), now: () => NOW });
     await api.updateInspection('m1', 'insp_vor', { interval: 45 });
