@@ -263,7 +263,10 @@ function Settings() {
         </fieldset>
         <fieldset disabled={dis}>
           <legend>Note to pilots</legend>
-          <Field id="st-notes" label="Requirements every pilot must follow" hint="One per line. Shown on Home in its own card, separate from restrictions and issues. Leave blank to hide the card.">
+          <Field id="st-notes-t" label="Short label" hint="Shown on Home next to the aircraft. Tap it to see the full note.">
+            <input maxLength={40} value={s.pilotNotesTitle ?? ''} onChange={(e) => set('pilotNotesTitle', e.target.value)} placeholder="Authorized Pilots Only" />
+          </Field>
+          <Field id="st-notes" label="Requirements every pilot must follow" hint="One per line. Separate from restrictions and issues. Leave blank to hide the note.">
             <textarea rows={4} value={s.pilotNotes ?? ''} onChange={(e) => set('pilotNotes', e.target.value)} placeholder="Only authorized pilots are permitted to fly 733XZ. No exceptions." />
           </Field>
         </fieldset>

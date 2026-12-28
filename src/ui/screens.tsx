@@ -1,7 +1,7 @@
-import { noteLines } from '../domain/pilotNotes';
+import { noteLines, noteTitle } from '../domain/pilotNotes';
 import React, { useMemo, useState } from 'react';
-import { useApp } from './context';
-import { Avatar, Banner, Button, Empty, GatedButton, Icon, Pill, Section, Segmented, StatusPill } from './components';
+import { useApp, useAction } from './context';
+import { Avatar, Banner, Button, Empty, Field, GatedButton, Icon, Modal, Pill, Section, Segmented, StatusPill } from './components';
 import { activeRestrictions, aircraftOut, charges, checkOutBlocker, isOverdue, lastReadings, overlaps, sumMeter } from '../domain/rules';
 import { fmtDateTime, fmtRange, fmtTime, toLocalParts, addDays, fmtDate, localToUtc } from '../domain/time';
 import { fmtHundredths, fmtMoney } from '../domain/decimal';
@@ -25,6 +25,7 @@ export function AircraftHero({ compact }: { compact?: boolean }) {
         <p className="model">{s.model || 'Aircraft model not set'}</p>
         <p className="base">{s.homeAirport ? <>Based at <strong>{s.homeAirport}</strong></> : 'Home airport not set (admin: More → Settings)'}</p>
       </div>
+      {compact && <PilotNoteChip />}
     </div>
   );
 }
@@ -118,7 +119,6 @@ export function Home() {
 
   return (
     <div className="screen home">
-      <PilotRequirements />
       <AircraftHero compact />
 
       {/* Your next flight */}
@@ -340,19 +340,47 @@ function LogRow({ f }: { f: FlightRecord }) {
   );
 }
 
-/** Standing rules every pilot must follow. Set by an admin in Settings; separate from restrictions and issues. */
-function PilotRequirements() {
-  const { db, me, setTab, setMore } = useApp();
+/** Standing rules every pilot must follow: a small chip beside the aircraft; tap for the full note (admins can edit it there). */
+function PilotNoteChip() {
+  const { db } = useApp();
+  const [open, setOpen] = useState(false);
   const lines = noteLines(db.settings.pilotNotes);
   if (!lines.length) return null;
   return (
-    <section className="req-card" aria-labelledby="req-h">
-      <div className="req-head">
-        <Icon name="alert" size={20} />
-        <h2 id="req-h">Note to pilots</h2>
-        {me.role === 'admin' && <button className="req-edit" aria-label="Edit note to pilots" title="Edit" onClick={() => { setTab('more'); setMore('settings'); }}><Icon name="pencil" size={18} /></button>}
-      </div>
-      <ul className="req-list">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
-    </section>
+    <>
+      <button className="note-chip" onClick={() => setOpen(true)} aria-haspopup="dialog">
+        <Icon name="alert" size={18} />
+        <span>{noteTitle(db.settings.pilotNotesTitle, db.settings.pilotNotes)}</span>
+      </button>
+      {open && <PilotNoteModal onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function PilotNoteModal({ onClose }: { onClose: () => void }) {
+  const { db, me, api } = useApp();
+  const s = db.settings;
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(s.pilotNotesTitle ?? '');
+  const [notes, setNotes] = useState(s.pilotNotes ?? '');
+  const save = useAction(async () => { await api.updateSettings(me.id, { ...db.settings, pilotNotesTitle: title, pilotNotes: notes }); setEditing(false); });
+  const lines = noteLines(s.pilotNotes);
+  const isAdmin = me.role === 'admin';
+  return (
+    <Modal title="Note to pilots" onClose={onClose} footer={editing
+      ? <><Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button><Button variant="primary" pending={save.pending} onClick={() => save.run()}>Save</Button></>
+      : <>{isAdmin && <Button icon="pencil" onClick={() => setEditing(true)}>Edit</Button>}<Button variant="primary" onClick={onClose}>Done</Button></>}>
+      {editing ? (<>
+        {save.error && <Banner tone="danger" title="Couldn't save">{save.error.message}</Banner>}
+        <Field id="pn-title" label="Short label" hint="Shown on Home next to the aircraft.">
+          <input maxLength={40} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Authorized Pilots Only" />
+        </Field>
+        <Field id="pn-notes" label="Full note" hint="One requirement per line. Leave blank to hide the note.">
+          <textarea rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+      </>) : (
+        <ul className="req-list">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+      )}
+    </Modal>
   );
 }

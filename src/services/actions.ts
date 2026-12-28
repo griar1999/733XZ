@@ -331,6 +331,7 @@ export const ACTIONS: Record<string, ActionDef> = {
     if ('rateBasis' in p) patch.rateBasis = p.rateBasis === 'tach' ? 'tach' : 'hobbs';
     if ('icao24' in p) patch.icao24 = str(p.icao24, 10).trim().toLowerCase() || undefined;
     if ('pilotNotes' in p) patch.pilotNotes = cleanNotes(str(p.pilotNotes, 2000));
+    if ('pilotNotesTitle' in p) patch.pilotNotesTitle = str(p.pilotNotesTitle, 40).trim() || undefined;
     if ('fuelPolicy' in p) patch.fuelPolicy = p.fuelPolicy === 'add_to_statement' ? 'add_to_statement' : 'pilot_pays_at_pump';
     const next = { ...db.settings, ...patch };
     const fe: Record<string, string> = {};
