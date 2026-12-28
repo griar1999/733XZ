@@ -388,6 +388,19 @@ export function KneeboardScreen() {
   );
 }
 
+/** ATIS | Ground | Clearance | Tower | Departure | Approach, then the rest (CTAF/UNICOM sit where the tower would). */
+function freqRank(label: string): number {
+  const l = label.toLowerCase();
+  if (/atis|awos|asos/.test(l)) return 0;
+  if (/ground|gnd/.test(l)) return 1;
+  if (/clearance|clnc|delivery/.test(l) && !/approach/.test(l)) return 2;
+  if (/tower|twr|ctaf/.test(l)) return 3;
+  if (/unicom/.test(l)) return 3.5;
+  if (/departure|dep\b/.test(l)) return 4;
+  if (/approach|app\b/.test(l)) return 5;
+  return 6;
+}
+
 function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy, onFlip, onAtis, onTune, onCopy }: {
   label: string; apt: KbAirport; rwy: KbRunway; atis: string | null; wx?: WxEntry; wxLoading: boolean; wxErr: string; onWx: () => void;
   onRwy: (id: string) => void; onFlip: () => void; onAtis: (l: string | null) => void;
@@ -401,6 +414,7 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
     ...(apt.approach ?? []).filter((f) => f.mhz),
     ...(apt.freqs ?? []),
   ].filter(Boolean) as KbFreq[];
+  freqs.sort((a, b) => freqRank(a.label) - freqRank(b.label));
   const [fsel, setFsel] = useStored<Record<string, number>>('freqTab', {});
   const fi = Math.min(fsel[apt.icao] ?? 0, Math.max(freqs.length - 1, 0));
   const f = freqs[fi];
