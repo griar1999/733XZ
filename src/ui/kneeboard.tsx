@@ -6,6 +6,7 @@ import { Button, Icon } from './components';
 import { useStored } from './kbStore';
 import { isDark, setThemePref } from './theme';
 import { WeatherView } from './wxTab';
+import { useFlightState, FreqGrid, HeroCall, NowNext, PatternMap, RunwayBanner, airportFreqs } from './flyScreen';
 import { faaToAirport } from '../domain/faaAirport';
 import { useWx, WxBlock, metarSummary, type WxEntry } from './wxUi';
 import { bestRunway, windComponents } from '../domain/wx';
@@ -107,10 +108,10 @@ export function Kneeboard() {
   const [fired, setFired] = useStored<string[]>('fired', []);
   const [tab, setTab] = useState<Tab | 'all'>('all');
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const [prompt, setPrompt] = useState<{ call: LegCall; where: string } | null>(null);
+  const [prompt, setPrompt] = useState<{ call: LegCall; where: string; big: boolean; at: number } | null>(null);
   const [flip, setFlip] = useState(0);
   const [showCustom, setShowCustom] = useState(false);
-  const [view, setView] = useStored<'calls' | 'airports' | 'weather' | 'tools'>('view', 'calls');
+  const [view, setView] = useStored<'fly' | 'calls' | 'airports' | 'weather' | 'tools'>('view', 'fly');
   const [aptTab, setAptTab] = useStored<'dep' | 'arr'>('aptTab', 'dep');
   const [legOpen, setLegOpen] = useStored<boolean>('legOpen', true);
   const [dark, setDark] = useState(isDark());
@@ -118,9 +119,14 @@ export function Kneeboard() {
 
   const resolve = (id: string): KbAirport => allApts.find((a) => a.icao === id) ?? AIRPORTS[0];
   const from = resolve(fromId), to = resolve(toId);
-  const rwyOf = (a: KbAirport) => { const r = a.runways.find((x) => x.id === rwys[a.icao]) ?? a.runways[0]; return { ...r, pattern: flips[`${a.icao}:${r.id}`] ?? r.pattern }; };
-  const rFrom = rwyOf(from), rTo = rwyOf(to);
   const wx = useWx([from.icao, to.icao]);
+  // Runway: the one picked (or detected), otherwise the best for the reported wind, otherwise the calm-wind runway.
+  const rwyOf = (a: KbAirport) => {
+    const pick = rwys[a.icao] ?? bestRunway(a, wx.data[a.icao]?.metar?.wind ?? null);
+    const r = a.runways.find((x) => x.id === pick) ?? a.runways[0];
+    return { ...r, pattern: flips[`${a.icao}:${r.id}`] ?? r.pattern };
+  };
+  const rFrom = rwyOf(from), rTo = rwyOf(to);
 
   const gps = useGps(gpsOn);
   const fix = gps.fix;
@@ -131,6 +137,7 @@ export function Kneeboard() {
   const nFrom = useMemo(() => rel(from), [fix, from.lat, from.lon]); // eslint-disable-line react-hooks/exhaustive-deps
   const nTo = useMemo(() => rel(to), [fix, to.lat, to.lon]); // eslint-disable-line react-hooks/exhaustive-deps
   const stage = legStage(nFrom?.nm ?? null, nTo?.nm ?? null, fix?.gsKt ?? null);
+  const fs = useFlightState(fix, from, to, rFrom, rTo, nFrom, nTo);
 
   const callsign = `${callType} ${tail}`;
   const calls = useMemo(() => buildLegCalls(from, to,
@@ -155,6 +162,21 @@ export function Kneeboard() {
     setCom(comPresets(stage, from, to));
   }, [stage, legKey, autoCom]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A call pops up big for about 6 seconds, then shrinks to a bar that stays until the next call.
+  const pop = (call: LegCall, where: string) => {
+    setPrompt({ call, where, big: true, at: Date.now() });
+    setOpen((o) => ({ ...o, [call.id]: true }));
+    chime();
+    if (document.visibilityState !== 'visible') void systemNotice(`${call.title} · ${where}`, call.text);
+  };
+  useEffect(() => {
+    if (!prompt?.big) return;
+    const t = setTimeout(() => setPrompt((p) => (p && p.at === prompt.at ? { ...p, big: false } : p)), 6500);
+    return () => clearTimeout(t);
+  }, [prompt?.at, prompt?.big]);
+  const [, setTick] = useState(0);
+  useEffect(() => { if (!prompt) return; const i = setInterval(() => setTick((n) => n + 1), 5000); return () => clearInterval(i); }, [prompt?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Distance-triggered call prompts (admins only).
   useEffect(() => {
     if (!isAdmin || !popups || !nFrom || !nTo) return;
@@ -165,10 +187,8 @@ export function Kneeboard() {
     if (!call) return;
     const rr = r.show.side === 'from' ? nFrom : nTo, ap = r.show.side === 'from' ? from : to;
     const where = `${rr.nm.toFixed(1)} NM ${cardinal(rr.fromBrg)} of ${ap.icao} (${r.show.side === 'from' ? 'from' : 'to'})`;
-    setPrompt({ call, where });
-    setTab('all'); setOpen((o) => ({ ...o, [call.id]: true }));
-    chime();
-    if (document.visibilityState !== 'visible') void systemNotice(`${call.title} · ${where}`, call.text);
+    setTab('all');
+    pop(call, where);
   }, [nFrom?.nm, nTo?.nm, fix?.gsKt != null && fix.gsKt < 25, popups]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Carb heat: once per leg, when arriving at 2,500 ft above the field or lower. Stays up until acknowledged.
@@ -181,11 +201,54 @@ export function Kneeboard() {
     if (document.visibilityState !== 'visible') void systemNotice('CARB HEAT — pull', `${to.icao}: below 2,500′ above the field. Carb heat ON for the descent.`);
   }, [carbShow]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Pattern legs at the destination: base call from midfield downwind, final call on base. Resets each circuit.
+  const legKeyP = fs.pat ? `${fs.pat.ctx.apt.icao}:${fs.pat.leg}:${fs.pat.leg === 'downwind' && fs.pat.x <= fs.pat.ctx.geo.lenNm * 0.55 ? 'mid' : ''}` : '';
+  useEffect(() => {
+    const p = fs.pat;
+    if (!p || p.ctx.apt.icao !== to.icao) return;
+    if (p.leg === 'upwind' && (fired.includes('lg-base') || fired.includes('lg-final'))) { setFired(fired.filter((f) => f !== 'lg-base' && f !== 'lg-final')); return; }
+    if (!isAdmin || !popups) return;
+    const where = `${p.leg} · ${to.icao} ${p.ctx.rwy.id}`;
+    if (p.leg === 'downwind' && p.x <= p.ctx.geo.lenNm * 0.55 && !fired.includes('lg-base')) {
+      const c = calls.find((x) => x.id === 'base'); setFired([...fired, 'lg-base']); if (c) pop(c, `Midfield ${where}`);
+    } else if (p.leg === 'base' && !fired.includes('lg-final')) {
+      const c = calls.find((x) => x.id === 'final'); setFired([...fired, 'lg-base', 'lg-final']); if (c) pop(c, `On ${where}`);
+    }
+  }, [legKeyP]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Lined up at speed: that's the runway in use — pick it so every call names it.
+  useEffect(() => {
+    const a = fs.aligned; if (!a) return;
+    if (rwys[a.icao] === a.id) return;
+    const cur = a.icao === from.icao ? rFrom.id : rTo.id;
+    setRwys({ ...rwys, [a.icao]: a.id });
+    if (cur !== a.id) toast(`Runway ${a.id} at ${a.icao}`);
+  }, [fs.aligned?.icao, fs.aligned?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Show the Fly screen when GPS starts and whenever the airplane goes from ground to air or back.
+  useEffect(() => {
+    if (!fs.mode) return;
+    setView('fly');
+    // a ground call (taxi, ATIS) means nothing once airborne, and the reverse
+    setPrompt((p) => (p && ((fs.mode === 'air' && ['taxi', 'dwx', 'takeoff'].includes(p.call.id)) || (fs.mode === 'ground' && !['clear', 'taxi', 'dwx'].includes(p.call.id))) ? null : p));
+  }, [fs.mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Entering a pattern (or taking off/landing): bring the Fly screen to the top so nothing needs scrolling.
+  const patKey = fs.pat ? fs.pat.ctx.apt.icao : fs.mode ?? '';
+  useEffect(() => {
+    if (!patKey) return;
+    requestAnimationFrame(() => document.querySelector('.fly')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  }, [patKey]);
+
   const copy = async (text: string, what = 'Copied') => { try { await navigator.clipboard.writeText(text); toast(what); } catch { toast('Could not copy on this device', 'error'); } };
   const tune = (mhz: string, radio: 1 | 2, label = '') => {
     if (!mhz) return;
     setCom(radio === 1 ? { ...com, c1s: mhz, l1s: label } : { ...com, c2s: mhz, l2s: label });
     toast(`${mhz} set as COM ${radio} standby`);
+  };
+  const tuneActive = (mhz: string, label = '') => {
+    if (!mhz) return;
+    setCom({ ...com, c1a: mhz, l1a: label, c1s: com.c1a === mhz ? com.c1s : com.c1a, l1s: com.c1a === mhz ? com.l1s : com.l1a });
+    toast(`COM1 → ${mhz}`);
   };
   const swap = (radio: 1 | 2) => {
     setFlip(0); requestAnimationFrame(() => setFlip(radio)); setTimeout(() => setFlip(0), 450);
@@ -208,7 +271,16 @@ export function Kneeboard() {
   }, []);
 
   const shown = tab === 'all' ? calls : calls.filter((c) => c.tab === tab);
-  const nextCall = prompt?.call ?? calls.find((c) => isActive(c, stage)) ?? null;
+  // The call to show next, from what the airplane is doing right now.
+  const heroId = ((): string | null => {
+    const leg = fs.pat && fs.pat.ctx.apt.icao === to.icao ? fs.pat.leg : null;
+    if (leg === 'downwind') return 'base';
+    if (leg === 'base' || leg === 'final') return 'final';
+    if (fs.mode === 'air' && stage === 'depart') return from.towered ? 'handoff' : 'leave';
+    if (fs.mode === 'ground' && stage === 'depart') return fired.includes('taxi') ? 'takeoff' : 'taxi';
+    return null;
+  })();
+  const nextCall = prompt?.call ?? (heroId ? calls.find((c) => c.id === heroId) : undefined) ?? calls.find((c) => isActive(c, stage) && !(fs.mode === 'air' && ['dwx', 'taxi', 'takeoff', 'clear'].includes(c.id))) ?? null;
   const activeTab = stage ? STAGE_TAB[stage] : null;
   const focusDist = stage === 'depart' ? nFrom : nTo;
   const focusApt = stage === 'depart' ? from : to;
@@ -252,7 +324,7 @@ export function Kneeboard() {
         </div>
       </div>
 
-      {carbShow && (
+      {carbShow && view !== 'fly' && (
         <div className="kb-carb" role="alert">
           <span className="kb-carb-icon" aria-hidden="true">⚠</span>
           <div className="kb-carb-txt"><strong>CARB HEAT — PULL</strong><span>Below 2,500′ above {to.icao}. On for the descent and before reducing power.</span></div>
@@ -261,17 +333,26 @@ export function Kneeboard() {
       )}
 
       <div className="kb-views" role="tablist" aria-label="Kneeboard view">
-        {([['calls', 'Calls'], ['airports', 'Airports'], ['weather', 'Weather'], ['tools', 'Tools']] as const).map(([v, l]) => (
+        {([['fly', 'Fly'], ['calls', 'Calls'], ['airports', 'Airports'], ['weather', 'Weather'], ['tools', 'Tools']] as const).map(([v, l]) => (
           <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{l}</button>
         ))}
       </div>
 
-      {prompt && (
+      {prompt && !prompt.big && view !== 'fly' && (
+        <div className="kb-callbar" role="status">
+          <button className="kb-callbar-main" onClick={() => setPrompt({ ...prompt, big: true, at: prompt.at + 1 })} aria-label="Show the call">
+            <span className="kb-now">Call</span><strong>{prompt.call.title}</strong>{prompt.call.freq && <span className="mono">{prompt.call.freq}</span>}
+          </button>
+          {canSpeak() && <button className="kb-callbar-btn" onClick={() => speak(prompt.call.text)} aria-label="Hear it">🔊</button>}
+          <button className="kb-callbar-btn" onClick={() => setPrompt(null)} aria-label="Dismiss">×</button>
+        </div>
+      )}
+      {prompt?.big && (
         <div className="kb-prompt" role="alertdialog" aria-label="Radio call">
           <div className="kb-prompt-head">
             <span className="kb-now">Call now</span>
             <strong>{prompt.call.title}</strong>
-            <button className="kb-x" aria-label="Dismiss" onClick={() => setPrompt(null)}>×</button>
+            <button className="kb-x" aria-label="Shrink" onClick={() => setPrompt({ ...prompt, big: false })}>×</button>
           </div>
           <div className="kb-prompt-freq">
             <span className="kb-prompt-to">{prompt.call.to}</span>
@@ -283,12 +364,48 @@ export function Kneeboard() {
             {prompt.call.freq && <Button variant="primary" onClick={() => { setCom({ ...com, c1a: prompt.call.freq!, l1a: prompt.call.to, c1s: com.c1a, l1s: com.l1a }); toast(`COM1 → ${prompt.call.freq}`); }}>Tune COM1</Button>}
             {canSpeak() && <Button icon="speaker" onClick={() => speak(prompt.call.text)}>Hear it</Button>}
             <Button onClick={() => { void navigator.clipboard?.writeText(prompt.call.text).then(() => toast('Copied'), () => toast('Could not copy', 'error')); }}>Copy</Button>
-            <Button variant="ghost" onClick={() => setPrompt(null)}>Done</Button>
+            <Button variant="ghost" onClick={() => setPrompt({ ...prompt, big: false })}>Done</Button>
           </div>
         </div>
       )}
 
       <DataAgeBanner />
+      {view === 'fly' && (() => {
+        const air = fs.mode === 'air';
+        const gApt = !air && nTo && nTo.nm <= 1.5 ? to : from;
+        const gRwy = gApt === to ? rTo : rFrom;
+        const live = !!prompt && nextCall?.id === prompt.call.id;
+        const hero = nextCall && (
+          <HeroCall call={nextCall} live={live} ago={live ? Math.round((Date.now() - prompt!.at) / 1000) : null} from={from.icao} to={to.icao}
+            onTune={() => nextCall.freq && tuneActive(nextCall.freq, nextCall.to)} onHear={() => speak(nextCall.text)} onCopy={() => copy(nextCall.text, 'Call copied')} />
+        );
+        return (
+          <div className="fly">
+            {carbShow && (
+              <div className="kb-carb fly-carb" role="alert">
+                <span className="kb-carb-icon" aria-hidden="true">⚠</span>
+                <div className="kb-carb-txt"><strong>CARB HEAT — PULL</strong></div>
+                <button onClick={() => setFired([...fired, 'carb', 'carb-ack'])}>Done</button>
+              </div>
+            )}
+            {!fix && <p className="fly-note">{gpsOn ? (gps.err || 'Waiting for a GPS fix…') : 'Start GPS (the GPS light in COM2, or the GPS button above). Until then this shows the departure field.'}</p>}
+            {air ? (<>
+              {fs.pat && <PatternMap ctx={fs.pat.ctx} leg={fs.pat.leg} x={fs.pat.x} y={fs.pat.y} agl={fs.agl} trackTrue={fix?.trackTrue ?? null} />}
+              {fs.pat && hero}
+              <RunwayBanner apt={fs.pat?.ctx.apt ?? to} rwy={fs.pat?.ctx.rwy ?? rTo} wx={wx.data[(fs.pat?.ctx.apt ?? to).icao]} />
+              {!fs.pat && hero}
+              <NowNext a={com.c1a} s={com.c1s} la={com.l1a} ls={com.l1s} onSwap={() => swap(1)} />
+              <details className="kb-card kb-drawer fly-more"><summary><strong>{(fs.pat?.ctx.apt ?? to).icao} frequencies</strong></summary>
+                <FreqGrid apt={fs.pat?.ctx.apt ?? to} active={com.c1a} onTune={tuneActive} /></details>
+            </>) : (<>
+              <RunwayBanner apt={gApt} rwy={gRwy} wx={wx.data[gApt.icao]} />
+              <FreqGrid apt={gApt} active={com.c1a} onTune={tuneActive} />
+              {hero}
+            </>)}
+            <DivertBar fix={fix} extra={added} callsign={callsign} onSelect={(icao) => setToId(icao)} />
+          </div>
+        );
+      })()}
       {view === 'calls' && (<>
       {nextCall && (
         <section className="kb-hero" aria-label="Next call">
@@ -388,33 +505,12 @@ export function KneeboardScreen() {
   );
 }
 
-/** ATIS | Ground | Clearance | Tower | Departure | Approach, then the rest (CTAF/UNICOM sit where the tower would). */
-function freqRank(label: string): number {
-  const l = label.toLowerCase();
-  if (/atis|awos|asos/.test(l)) return 0;
-  if (/ground|gnd/.test(l)) return 1;
-  if (/clearance|clnc|delivery/.test(l) && !/approach/.test(l)) return 2;
-  if (/tower|twr|ctaf/.test(l)) return 3;
-  if (/unicom/.test(l)) return 3.5;
-  if (/departure|dep\b/.test(l)) return 4;
-  if (/approach|app\b/.test(l)) return 5;
-  return 6;
-}
-
 function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy, onFlip, onAtis, onTune, onCopy }: {
   label: string; apt: KbAirport; rwy: KbRunway; atis: string | null; wx?: WxEntry; wxLoading: boolean; wxErr: string; onWx: () => void;
   onRwy: (id: string) => void; onFlip: () => void; onAtis: (l: string | null) => void;
   onTune: (mhz: string, r: 1 | 2, label?: string) => void; onCopy: (t: string, what?: string) => void;
 }) {
-  const freqs: KbFreq[] = [
-    apt.wx.mhz ? apt.wx : null,
-    apt.towered && apt.tower ? { label: 'Tower', mhz: apt.tower } : null,
-    apt.towered && apt.ground ? { label: 'Ground', mhz: apt.ground } : null,
-    !apt.towered && apt.ctaf ? { label: 'CTAF', mhz: apt.ctaf } : null,
-    ...(apt.approach ?? []).filter((f) => f.mhz),
-    ...(apt.freqs ?? []),
-  ].filter(Boolean) as KbFreq[];
-  freqs.sort((a, b) => freqRank(a.label) - freqRank(b.label));
+  const freqs: KbFreq[] = airportFreqs(apt);
   const [fsel, setFsel] = useStored<Record<string, number>>('freqTab', {});
   const fi = Math.min(fsel[apt.icao] ?? 0, Math.max(freqs.length - 1, 0));
   const f = freqs[fi];
@@ -423,6 +519,7 @@ function AirportCard({ label, apt, rwy, atis, wx, wxLoading, wxErr, onWx, onRwy,
       <summary>
         <strong>{apt.icao}</strong> <span className="fine">{apt.name} · {apt.elev.toLocaleString()}′ · TPA {apt.tpa.toLocaleString()}′ · {apt.towered ? 'Towered' : 'Non-towered'}</span>
       </summary>
+      <RunwayBanner apt={apt} rwy={rwy} wx={wx} label={label} />
       {apt.towerHours && <p className="fine">{apt.towerHours}</p>}
       {f && (<div className="kb-ftabs-wrap">
         <div className="kb-ftabs" role="tablist" aria-label="Frequencies">

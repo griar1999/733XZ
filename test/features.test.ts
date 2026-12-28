@@ -540,3 +540,51 @@ describe('departure naming', () => {
     expect(calls.find((c) => c.id === 'inbound')!.to).not.toContain('Departure');
   });
 });
+
+import { runwayGeo, toRunway, fromRunway, classifyLeg, alignedRunway, flightMode, reciprocal, stableLeg } from '../src/domain/flight';
+describe('flight state from GPS', () => {
+  const tsp = _A.find((a) => a.icao === 'KTSP')!, bfl = _A.find((a) => a.icao === 'KBFL')!;
+  it('runway ends and frames', () => {
+    expect(reciprocal('03L')).toBe('21R'); expect(reciprocal('17')).toBe('35'); expect(reciprocal('30R')).toBe('12L');
+    const g29 = runwayGeo(tsp, '29')!; // derived from the 11 end
+    expect(g29.hdg).toBe(304); expect(g29.lenNm).toBeCloseTo(4040 / 6076.1, 3);
+    const g11 = runwayGeo(tsp, '11')!;
+    const far = toRunway(g29, g11.lat, g11.lon); // 11 threshold is the far end of 29
+    expect(far.x).toBeCloseTo(g29.lenNm, 2); expect(Math.abs(far.y)).toBeLessThan(0.01);
+    const p = fromRunway(g29, 0.4, -0.7); const back = toRunway(g29, p.lat, p.lon);
+    expect(back.x).toBeCloseTo(0.4, 4); expect(back.y).toBeCloseTo(-0.7, 4);
+    const g30r = runwayGeo(bfl, '30R')!, g12l = runwayGeo(bfl, '12L')!;
+    expect(toRunway(g30r, g12l.lat, g12l.lon).x).toBeCloseTo(10849 / 6076.1, 1);
+    const hnd = _A.find((a) => a.icao === 'KHND')!;
+    const r = runwayGeo(hnd, '17R')!; expect(r.approx).toBe(true); expect(toRunway(runwayGeo(hnd, '17L')!, r.lat, r.lon).y).toBeCloseTo(0.12, 2); // landing south, 17R is to the right (west)
+  });
+  it('knows each leg of a left pattern at Tehachapi 29', () => {
+    const g = runwayGeo(tsp, '29')!, L = g.lenNm, h = g.hdg;
+    const at = (x: number, y: number, trk: number, gs = 80, agl: number | null = 1000) => { const p = fromRunway(g, x, y); return classifyLeg(g, 'L', { lat: p.lat, lon: p.lon, trackTrue: (trk + 360) % 360, gsKt: gs, agl }).leg; };
+    expect(at(-1, 0, h)).toBe('final');
+    expect(at(L + 0.5, 0, h)).toBe('upwind');
+    expect(at(L + 0.6, -0.4, h - 90)).toBe('crosswind');
+    expect(at(L / 2, -0.8, h + 180)).toBe('downwind');
+    expect(at(-0.5, -0.5, h + 90)).toBe('base');
+    expect(at(-0.5, 0.8, h - 90)).toBe('none'); // wrong side for a left pattern
+    expect(at(0.2, 0, h, 10, 0)).toBe('ground');
+    expect(at(L / 2, -0.8, h + 180, 90, 5000)).toBe('none'); // overflying high
+  });
+  it('right pattern at Bakersfield 30R puts downwind on the right', () => {
+    const g = runwayGeo(bfl, '30R')!; const p = fromRunway(g, 0.8, 0.9);
+    expect(classifyLeg(g, 'R', { lat: p.lat, lon: p.lon, trackTrue: (g.hdg + 180) % 360, gsKt: 85, agl: 1000 }).leg).toBe('downwind');
+    expect(classifyLeg(g, 'L', { lat: p.lat, lon: p.lon, trackTrue: (g.hdg + 180) % 360, gsKt: 85, agl: 1000 }).leg).toBe('none');
+  });
+  it('detects the takeoff runway and ground/air mode', () => {
+    const g = runwayGeo(bfl, '30R')!; const p = fromRunway(g, 0.3, 0.01);
+    expect(alignedRunway(bfl, { lat: p.lat, lon: p.lon, trackTrue: 315, gsKt: 55, agl: 0 })).toBe('30R');
+    const q = fromRunway(runwayGeo(bfl, '30L')!, 0.3, 0); // parallel, 0.13 NM away
+    expect(alignedRunway(bfl, { lat: q.lat, lon: q.lon, trackTrue: 315, gsKt: 55, agl: 0 })).toBe('30L');
+    expect(flightMode(null, 20, 0)).toBe('ground'); expect(flightMode('ground', 50, 0)).toBe('air');
+    expect(flightMode('air', 38, 20)).toBe('air'); expect(flightMode('air', 20, 10)).toBe('ground');
+  });
+  it('smooths leg changes', () => {
+    expect(stableLeg(['downwind', 'downwind', 'none'])).toBe('downwind');
+    expect(stableLeg(['downwind', 'base', 'base'])).toBe('base');
+  });
+});

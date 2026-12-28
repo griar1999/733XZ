@@ -879,3 +879,86 @@ html, body { overscroll-behavior-y: none; }
 .kb-prompt-mhz { font-size: 2.6rem; font-weight: 800; line-height: 1; color: var(--accent); letter-spacing: .02em; }
 .kb-prompt .kb-prompt-where { font-size: 1rem; color: var(--muted); margin: 0 0 6px; }
 @media (max-width: 480px) { .kb-prompt-mhz { font-size: 2.2rem; } }
+
+/* ---------- Fly screen ---------- */
+.kb-views { grid-template-columns: repeat(5, 1fr) !important; }
+.fly { display: grid; gap: 12px; }
+.fly-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); color: var(--muted); font-weight: 600; }
+.fly-rwy { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; padding: 12px 16px; border-radius: 16px; background: #1B7A4B; color: #fff; }
+.fly-rwy.warn { background: #8A5A12; }
+.fly-rwy-main { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.fly-rwy-lbl { font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .85; width: 100%; }
+.fly-rwy-main strong { font-size: 2.6rem; line-height: 1; font-weight: 800; }
+.fly-rwy-side { font-size: 1.15rem; font-weight: 700; }
+.fly-rwy-wind { display: grid; justify-items: end; gap: 2px; font-weight: 700; }
+.fly-rwy-wind .mono { font-size: 1.35rem; }
+.fly-rwy-best { font-size: .85rem; opacity: .9; }
+.kb-apt .fly-rwy { margin: 4px 0 6px; }
+.fly-freqs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.fly-freq { display: grid; gap: 2px; text-align: left; padding: 10px 12px; min-height: 72px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); cursor: pointer; }
+.fly-freq span { font-size: .78rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fly-freq strong { font-size: 1.6rem; line-height: 1.05; color: var(--accent); }
+.fly-freq em { font-style: normal; font-size: .75rem; font-weight: 700; color: var(--ok); }
+.fly-freq.on { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
+.fly-callstatus { margin: -4px 0 2px; font-size: .85rem; font-weight: 700; color: var(--muted); }
+.kb-hero.live .fly-callstatus { color: var(--accent); }
+.fly-nownext { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: stretch; }
+.fly-nn { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); min-width: 0; }
+.fly-nn span { font-size: .75rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.fly-nn strong { font-size: 1.9rem; line-height: 1.05; }
+.fly-nn.on strong { color: var(--accent); }
+.fly-nn em { font-style: normal; font-size: .8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fly-swap { width: 56px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-size: 1.4rem; cursor: pointer; }
+.fly-more > summary { padding: 4px 0; }
+.fly-pat { display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface-2); }
+.fly-pat-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.fly-leg { font-size: 1.25rem; font-weight: 800; color: var(--accent); }
+.fly-leg.dim { color: var(--muted); }
+.fly-pat-svg { width: 100%; max-height: 46vh; display: block; }
+.fly-pat-rwy { fill: #3a3a3e; stroke: var(--line); }
+.fly-pat-id { fill: var(--fg); font: 800 12px var(--f-mono); }
+.fly-pat-leg { fill: none; stroke: var(--line); stroke-width: 3; stroke-dasharray: 6 6; stroke-linecap: round; }
+.fly-pat-leg.cur { stroke: var(--accent); stroke-width: 6; stroke-dasharray: none; }
+.fly-pat-leg.next { stroke: var(--accent); stroke-width: 3; opacity: .7; }
+.fly-pat-lbl { fill: var(--muted); font: 700 12px var(--f-body); }
+.fly-pat-lbl.cur, .fly-pat-lbl.next { fill: var(--accent); }
+.fly-pat-me { fill: var(--fg); stroke: var(--surface); stroke-width: 1.5; }
+.fly-pat-foot { display: flex; flex-wrap: wrap; gap: 4px 16px; font-weight: 600; color: var(--muted); }
+.fly-pat-foot strong { color: var(--fg); font-size: 1.15rem; }
+/* call bar: the last call, kept on screen after the big pop-up */
+.kb-callbar { position: fixed; left: 12px; right: 12px; bottom: calc(var(--nav-h, 64px) + env(safe-area-inset-bottom, 0px) + 10px); z-index: 30; display: flex; gap: 6px; align-items: stretch;
+  background: var(--surface); border: 2px solid var(--accent); border-radius: 16px; padding: 6px; box-shadow: var(--shadow); }
+@media (min-width: 900px) { .kb-callbar { bottom: 16px; left: auto; right: 24px; width: min(560px, 60vw); } }
+.kb-callbar-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; color: var(--fg); cursor: pointer; text-align: left; padding: 6px; }
+.kb-callbar-main strong { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.05rem; }
+.kb-callbar-main .mono { color: var(--accent); font-weight: 800; font-size: 1.2rem; }
+.kb-callbar-btn { width: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); font-size: 1.2rem; cursor: pointer; }
+@media (max-width: 480px) {
+  .kb-views button { font-size: .85rem; padding: 0 2px; }
+  .fly-freqs { grid-template-columns: 1fr 1fr; }
+  .fly-freq strong { font-size: 1.4rem; }
+  .fly-nn strong { font-size: 1.5rem; }
+  .fly-rwy-main strong { font-size: 2.2rem; }
+}
+.fly { scroll-margin-top: 120px; }
+/* carb heat: compact on phones so the Fly screen stays in view */
+@media (max-width: 480px) {
+  .kb-carb { padding: 8px 10px !important; gap: 8px !important; }
+  .kb-carb-txt span { display: none; }
+  .kb-carb-icon { font-size: 1.4rem !important; }
+}
+.fly-carb { position: relative; top: auto; }
+.fly-pat-svg { max-height: 40vh; }
+@media (max-width: 480px) { .fly-pat-svg { max-height: 34vh; } }
+@media (max-width: 480px) {
+  .kb-carb strong { font-size: 1.05rem; }
+  .kb-carb button { padding: 8px 14px; font-size: 1rem; }
+  .fly-pat-svg { max-height: 30vh; }
+  .fly-pat { padding: 10px 12px; }
+}
+@media (max-width: 480px) {
+  .fly-pat-foot { font-size: .85rem; gap: 2px 12px; }
+  .fly-pat-foot strong { font-size: 1rem; }
+  .fly-pat-head strong { font-size: .95rem; }
+  .fly-leg { font-size: 1.1rem; }
+}
